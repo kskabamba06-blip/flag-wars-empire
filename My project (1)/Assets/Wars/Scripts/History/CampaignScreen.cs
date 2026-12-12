@@ -1,0 +1,851 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using UnityEngine;
+
+namespace Wars
+{
+    /// <summary>
+    /// The game against bots on the screen: choose a year, how hard it is and a country, then lead it.
+    /// The rules are in Campaign.
+    /// </summary>
+    public class CampaignScreen : MonoBehaviour, IMapScreen
+    {
+        private enum Page { Year, Country, Play }
+        private enum Window { None, Build, Money, People, Army, World, Help }
+
+        private static readonly Color Ours = new Color(0.16f, 0.55f, 0.95f), Theirs = new Color(0.88f, 0.16f, 0.2f), Good = new Color(0.1f, 0.58f, 0.25f), Bad = new Color(0.82f, 0.13f, 0.15f);
+        private static readonly int[] Speeds = { 1, 2, 4 };
+        private static readonly MapNation[] Nobody = { };
+        private static readonly string[] BuildNames = { "Bank", "Military base", "Hospital" };
+        private static readonly string[] BuildTips =
+        {
+            "Earns money every month. The next bank costs more.",
+            "Room for more soldiers, and all of them fight better.",
+            "Healthy people are happy people.",
+        };
+        private static readonly string[] BuildIcons = { "bank", "base", "hospital" };
+        private static readonly string[] Levels = { "Easy", "Normal", "Hard" };
+        private static readonly string[] LevelTips =
+        {
+            "More money, more soldiers, calm bots, and help when things go wrong.",
+            "A fair fight. You are saved once if you go bankrupt.",
+            "Rich and angry bots, allies who betray you, and nobody saves you.",
+        };
+        private static readonly string[] StrategyNames = { "Balanced", "Fast attack", "Strong defence", "Guerrilla", "Naval attack", "Air attack" };
+
+        public EditableMap Map { get; private set; }
+        public MapEditorView View { get; private set; }
+        public MapNation Selected { get; private set; }
+        public Campaign Game { get; private set; }
+
+        private Page page;
+        private Window window;
+        private Era era;
+        private Difficulty difficulty = Difficulty.Normal;
+        private Build? placing;
+        private bool paused, pressedHere, dirty, changed;
+        private int speed, newsSeen, landSeen;
+        private float namesAt, loadAt = -1f;
+        private bool wasClose;
+        private Era loadEra;
+        private string error, message = "", saveError;
+        private float messageUntil;
+        private Vector2 scroll;
+        private Campaign.Saved saved;
+        private MapLabels labels;
+        private MapCamera mapCamera;
+        private Camera cam;
+        private readonly List<string> log = new List<string>();
+        private readonly List<Rect> panels = new List<Rect>(), panelsBuilding = new List<Rect>();
+
+        private static string SavePath => Path.Combine(Application.persistentDataPath, "Campaign.json");
+
+        // ---------- Opening and closing ----------
+
+        public void Open()
+        {
+            enabled = true;
+            pressedHere = false;
+            cam = Camera.main;
+            mapCamera = FindAnyObjectByType<MapCamera>();
+            if (Game == null)
+            {
+                page = Page.Year;
+                ReadSave();
+            }
+            else paused = true;
+            if (View != null) View.gameObject.SetActive(page != Page.Year);
+        }
+
+        public void Close()
+        {
+            Save();
+            enabled = false;
+            if (View != null) View.gameObject.SetActive(false);
+        }
+
+        private void OnApplicationQuit() => Save();
+
+        private void Save()
+        {
+            if (Game == null || !changed) return;
+            changed = false;
+            try
+            {
+                if (Game.Ending != null && !Game.Won) { if (File.Exists(SavePath)) File.Delete(SavePath); return; }
+                File.WriteAllText(SavePath, Game.ToJson());
+                saveError = null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { saveError = "Could not save the game: " + e.Message; }
+        }
+
+        private void ReadSave()
+        {
+            saved = null;
+            try
+            {
+                if (File.Exists(SavePath)) saved = JsonUtility.FromJson<Campaign.Saved>(File.ReadAllText(SavePath));
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { Debug.LogWarning("[Wars] Could not read the saved game: " + e.Message); }
+            if (saved != null && (string.IsNullOrEmpty(saved.map) || History.Eras.Find(x => x.Year == saved.year) == null)) saved = null;
+        }
+
+        private bool MakeMap()
+        {
+            if (Map != null) return true;
+            var file = Resources.Load<TextAsset>("Maps/provinces");
+            if (file == null) { error = "The game against bots needs the provinces map: Assets/Resources/Maps/provinces.bytes"; return false; }
+            try { Map = EditableMap.FromProvinces(file.bytes); }
+            catch (Exception e)
+            {
+                error = "Could not read the map file: " + e.Message;
+                Debug.LogException(e);
+                return false;
+            }
+            labels = new MapLabels(this);
+            return true;
+        }
+
+        private void MakeView()
+        {
+            if (View == null)
+            {
+                View = new GameObject("History Map").AddComponent<MapEditorView>();
+                View.transform.SetParent(transform, false);
+                View.Build(Map);
+            }
+            View.gameObject.SetActive(true);
+            mapCamera.Use(IsPointerOverUi, View, leftDrag: true);
+        }
+
+        private void GoTo(Era next)
+        {
+            if (!MakeMap()) return;
+            era = next;
+            Map.GoTo(era);
+            MakeView();
+            View.Names.Quiet(Nobody);
+            Selected = null;
+            page = Page.Country;
+            dirty = true;
+            mapCamera.LookAt(new Vector2(22f, 38f), 30f);
+        }
+
+        private void Continue()
+        {
+            if (!MakeMap() || saved == null || !Map.LoadJson(saved.map)) { error = "The saved game could not be opened."; saved = null; return; }
+            era = History.Eras.Find(x => x.Year == saved.year);
+            Map.SyncGrid();
+            var game = new Campaign(Map, era, saved);
+            if (game.Player == null || game.Player.Dead) { error = "The saved game could not be opened."; saved = null; return; }
+            MakeView();
+            StartWith(game);
+        }
+
+        private void StartWith(Campaign game)
+        {
+            Game = game;
+            difficulty = game.Difficulty;
+            page = Page.Play;
+            window = Window.None;
+            placing = null;
+            Selected = null;
+            paused = true;
+            changed = true;
+            speed = newsSeen = 0;
+            namesAt = 0f;
+            landSeen = game.LandVersion;
+            log.Clear();
+            dirty = true;
+            FlyTo(game.Player.Nation);
+        }
+
+        private void NewGame()
+        {
+            Game = null;
+            page = Page.Year;
+            window = Window.None;
+            Selected = null;
+            if (View != null) { View.Names.Quiet(Nobody); View.gameObject.SetActive(false); }
+            saved = null;
+        }
+
+        private void FlyTo(MapNation nation)
+        {
+            Rect area = MapEditorView.HomeArea(nation);
+            mapCamera.LookAt(area.center, Mathf.Clamp(Mathf.Max(area.height * 0.9f, area.width * 0.9f / Mathf.Max(0.5f, cam.aspect)), 5f, 45f));
+        }
+
+        private void Say(string text)
+        {
+            message = text;
+            messageUntil = Time.unscaledTime + 4f;
+        }
+
+        // ---------- Every frame ----------
+
+        private void Update()
+        {
+            if (loadAt >= 0f && Time.unscaledTime > loadAt) // one frame later, so that "Loading" can be seen
+            {
+                loadAt = -1f;
+                if (loadEra != null) GoTo(loadEra); else Continue();
+            }
+            if (Map == null || View == null || page == Page.Year) return;
+
+            if (GameInput.CancelPressed)
+            {
+                if (placing != null) placing = null;
+                else if (window != Window.None) window = Window.None;
+                else if (Selected != null) Select(null);
+            }
+            if (GameInput.ClickPressed) pressedHere = true;
+            if (pressedHere && GameInput.ClickReleased && mapCamera != null && !mapCamera.LeftDragged && !IsPointerOverUi(GameInput.PointerScreen)) OnMapClicked();
+
+            if (page == Page.Play) PlayOn();
+            if (!dirty) return;
+            dirty = false;
+            View.Refresh(Selected, null);
+        }
+
+        private bool ZoomedIn => cam.orthographicSize < 34f; // from farther away the names show, and the numbers don't
+
+        private bool Waiting => paused || window != Window.None || placing != null || Game.Questions.Count > 0 || Game.Ending != null;
+
+        private void PlayOn()
+        {
+            Game.DropOldQuestions();
+            if (!Waiting)
+            {
+                Game.Play(Mathf.Min(Time.unscaledDeltaTime, 0.1f) * Speeds[speed]);
+                changed = true;
+            }
+            for (; newsSeen < Game.News.Count; newsSeen++) log.Add(Game.News[newsSeen]);
+            if (log.Count > 40) log.RemoveRange(0, log.Count - 40);
+
+            if (landSeen != Game.LandVersion)
+            {
+                landSeen = Game.LandVersion;
+                View.LandMoved(Game.Moved, Selected);
+                Game.Moved.Clear();
+            }
+            if (Selected != null && Game.Of(Selected).Dead) Select(null);
+
+            // While you look at a war from close by, nothing may cover the armies.
+            namesAt -= Time.unscaledDeltaTime;
+            bool close = ZoomedIn;
+            if (namesAt > 0f && close == wasClose) return;
+            namesAt = 2f;
+            wasClose = close;
+            var fighting = new List<MapNation>();
+            var hidden = new List<MapNation>();
+            foreach (var war in Game.Wars)
+                foreach (var f in war.Fighters) (f.Out ? hidden : fighting).Add(f.Nation); // beaten countries have no land left for a name
+            if (close) hidden.AddRange(fighting);
+            View.Names.Quiet(hidden);
+            if (!close && fighting.Count > 0 && !Waiting) View.Names.PlaceSoon(fighting[UnityEngine.Random.Range(0, fighting.Count)]);
+        }
+
+        public bool IsPointerOverUi(Vector2 screen)
+        {
+            var p = new Vector2(screen.x / Ui.Scale, (Screen.height - screen.y) / Ui.Scale);
+            foreach (var r in panels)
+                if (r.Contains(p)) return true;
+            return false;
+        }
+
+        private void OnMapClicked()
+        {
+            Vector2 world = cam.ScreenToWorldPoint(GameInput.PointerScreen);
+            bool hit = View.Unproject(world, out Vector2 lonLat);
+            var nation = hit ? Map.NationAt(lonLat) : null;
+            if (page == Page.Play && placing is Build what)
+            {
+                if (nation != Game.Player.Nation) { Say("Click a place inside your own country."); return; }
+                if (Game.PutUp(Game.Player, what, lonLat)) Say("Your new " + BuildNames[(int)what].ToLowerInvariant() + " is ready!");
+                else Say("You don't have enough money.");
+                placing = null;
+                changed = true;
+                return;
+            }
+            Select(nation);
+        }
+
+        private void Select(MapNation nation)
+        {
+            Selected = nation;
+            dirty = true;
+        }
+
+        // ---------- The screen ----------
+
+        private void OnGUI()
+        {
+            Ui.Begin();
+            if (cam == null) cam = Camera.main;
+            bool repaint = Event.current.type == EventType.Repaint;
+            if (repaint) panelsBuilding.Clear();
+
+            if (error != null) DrawError();
+            else if (loadAt >= 0f) GUI.Label(Panel(Ui.Middle(400f, 90f)), "Going back in time...", Ui.Centre);
+            else if (page == Page.Year) DrawYears();
+            else if (page == Page.Country) DrawChooseCountry();
+            else DrawPlay(repaint);
+            Ui.Begin();
+
+            if (Time.unscaledTime < messageUntil)
+            {
+                var style = White(18, TextAnchor.MiddleCenter);
+                float wide = style.CalcSize(new GUIContent(message)).x + 60f;
+                var r = new Rect((Ui.Width - wide) / 2f, 108f, wide, 46f);
+                GUI.Box(r, GUIContent.none, Ui.Dark);
+                GUI.Label(r, message, style);
+            }
+            if (!repaint) return;
+            panels.Clear();
+            panels.AddRange(panelsBuilding);
+        }
+
+        private static GUIStyle White(int size, TextAnchor anchor = TextAnchor.MiddleLeft) =>
+            new GUIStyle(Ui.Text) { fontSize = size, alignment = anchor, wordWrap = false, normal = { textColor = Color.white }, hover = { textColor = Color.white } };
+
+        private static GUIStyle Coloured(GUIStyle from, Color color) => new GUIStyle(from) { normal = { textColor = color }, hover = { textColor = color } };
+
+        private Rect Panel(Rect r, GUIStyle style = null)
+        {
+            GUI.Box(r, GUIContent.none, style ?? Ui.Panel);
+            if (Event.current.type == EventType.Repaint) panelsBuilding.Add(Ui.Drawn(r));
+            return r;
+        }
+
+        private Rect Dialog(string title, float width, float height, bool canClose)
+        {
+            Panel(new Rect(0, 0, Ui.Width, Ui.Height), Ui.Shade);
+            var r = Panel(Ui.Middle(width, height));
+            GUI.Label(new Rect(r.x + 28f, r.y + 20f, width - 120f, 36f), title, Ui.Title);
+            if (canClose && Ui.Flat(new Rect(r.xMax - 60f, r.y + 14f, 44f, 44f), "close")) window = Window.None;
+            return r;
+        }
+
+        private void DrawError()
+        {
+            var r = Dialog("Something went wrong", 620f, 220f, false);
+            GUI.Label(new Rect(r.x + 28f, r.y + 70f, r.width - 56f, 60f), error, Ui.Text);
+            if (!Ui.IconButton(new Rect(r.x + 28f, r.yMax - 66f, 180f, 44f), "check", "OK", true)) return;
+            error = null;
+            if (Map == null) GetComponent<MainMenu>().Open();
+        }
+
+        // ---------- Before the game: the year, how hard, the country ----------
+
+        private void DrawYears()
+        {
+            var r = Dialog("Which year do you want to go to?", 1120f, 760f, false);
+            if (Ui.IconButton(new Rect(r.xMax - 150f, r.y + 18f, 122f, 42f), "menu", "Menu")) { GetComponent<MainMenu>().Open(); return; }
+            float y = r.y + 80f;
+            var eras = History.Eras;
+            const float wide = 524f, high = 142f;
+            for (int i = 0; i < eras.Count; i++)
+            {
+                var box = new Rect(r.x + 28f + i % 2 * (wide + 16f), y + i / 2 * (high + 14f), wide, high);
+                bool over = box.Contains(Event.current.mousePosition);
+                Ui.Round(box, over ? new Color(0.2f, 0.45f, 1f, 0.16f) : new Color(0.1f, 0.2f, 0.5f, 0.06f));
+                GUI.Label(new Rect(box.x + 18f, box.y + 12f, 120f, 50f), eras[i].Year.ToString(), Coloured(new GUIStyle(Ui.Title) { fontSize = 38 }, Ui.Accent));
+                GUI.Label(new Rect(box.x + 138f, box.y + 20f, wide - 150f, 36f), eras[i].Title, new GUIStyle(Ui.Title) { fontSize = 21 });
+                GUI.Label(new Rect(box.x + 18f, box.y + 70f, wide - 36f, 60f), eras[i].About, Ui.Text);
+                if (GUI.Button(box, GUIContent.none, GUIStyle.none)) Load(eras[i]);
+            }
+            var last = new Rect(r.x + 28f + eras.Count % 2 * (wide + 16f), y + eras.Count / 2 * (high + 14f), wide, high);
+            if (saved != null)
+            {
+                string who = "your country";
+                var old = History.Eras.Find(x => x.Year == saved.year)?.Find(saved.player);
+                if (old != null) who = old.Name;
+                GUI.Label(new Rect(last.x + 4f, last.y + 6f, wide, 28f), "You still have a game as " + who + ", from " + saved.year + ".", Ui.Text);
+                if (Ui.IconButton(new Rect(last.x, last.y + 40f, 300f, 52f), "play", "Go on with it", true)) Load(null);
+                GUI.Label(new Rect(last.x + 4f, last.y + 102f, wide - 8f, 26f), "If you start a new game, it takes the place of this one.", Ui.Small);
+            }
+            else GUI.Label(new Rect(last.x + 4f, last.y + 8f, wide - 8f, 110f), "The old borders follow today's provinces, so they are close to the real ones but not exact.", Ui.Small);
+        }
+
+        private void Load(Era next)
+        {
+            loadEra = next;
+            loadAt = Time.unscaledTime + 0.05f;
+        }
+
+        private void DrawChooseCountry()
+        {
+            if (Event.current.type == EventType.Repaint) labels.Draw(cam);
+            var top = Panel(new Rect(Ui.Width / 2f - 330f, 20f, 660f, 76f), Ui.Dark);
+            GUI.Label(new Rect(top.x + 10f, top.y + 8f, top.width - 20f, 34f), era.Year + ": " + era.Title, White(24, TextAnchor.MiddleCenter));
+            GUI.Label(new Rect(top.x + 10f, top.y + 42f, top.width - 20f, 26f), "Click the country you want to lead. Drag to move, scroll to zoom.", White(15, TextAnchor.MiddleCenter));
+            if (Ui.IconButton(new Rect(Panel(new Rect(20f, 20f, 170f, 60f)).x + 12f, 29f, 146f, 42f), "undo", "Other year")) { NewGame(); ReadSave(); return; }
+
+            float high = Selected != null ? 238f : 146f;
+            var r = Panel(new Rect(Ui.Width / 2f - 430f, Ui.Height - high - 24f, 860f, high));
+            float x = r.x + 26f, y = r.y + 18f;
+            GUI.Label(new Rect(x, y + 8f, 160f, 28f), "How hard?", Ui.Text);
+            for (int i = 0; i < 3; i++)
+                if (Ui.IconButton(new Rect(x + 120f + i * 150f, y, 140f, 42f), null, Levels[i], (int)difficulty == i)) difficulty = (Difficulty)i;
+            GUI.Label(new Rect(x, y + 52f, r.width - 52f, 26f), LevelTips[(int)difficulty], Ui.Small);
+            Ui.Fill(new Rect(x, y + 84f, r.width - 52f, 1.5f), new Color(0f, 0f, 0f, 0.12f));
+            y += 98f;
+            if (Selected == null)
+            {
+                GUI.Label(new Rect(x, y - 2f, r.width - 52f, 34f), "Now click a country on the map.", Ui.Centre);
+                return;
+            }
+            float left = x;
+            if (Ui.Flag(new Vector2(x + 52f, y + 46f), 62f, FlagLibrary.Get(Selected.Flag))) left += 128f;
+            GUI.Label(new Rect(left, y, 420f, 36f), Selected.Name, Ui.Title);
+            var p = era.Find(Selected.Id);
+            int strength = Campaign.StrengthOf(era, Selected);
+            double army = p != null && p.Army > 0 ? p.Army * 1000 : Selected.Population * 0.003 + Selected.GdpMillions * 0.4;
+            GUI.Label(new Rect(left, y + 36f, 460f, 26f), "People: " + Ui.Short(Selected.Population) + "     Soldiers: " + Ui.Short(Math.Max(400, army)), Ui.Text);
+            GUI.Label(new Rect(left, y + 62f, 460f, 26f), "Money it makes in a year: " + Cash(Selected.GdpMillions) + "     Strength: " + strength, Ui.Text);
+            if (!Ui.IconButton(new Rect(r.xMax - 226f, y + 20f, 200f, 56f), "play", "Start", true)) return;
+            Map.SyncGrid();
+            var game = new Campaign(Map, era, difficulty);
+            game.ChoosePlayer(Selected);
+            StartWith(game);
+            paused = false;
+            window = Window.Help;
+        }
+
+        /// <summary>Money as people read it. The game counts in millions.</summary>
+        private static string Cash(double millions) => (millions < 0 ? "-$" : "$") + Ui.Short(Math.Round(Math.Abs(millions) * 1e6));
+
+        private static string Percent(float part) => (part * 100f).ToString(part < 0.01f ? "0.00" : "0.0", CultureInfo.InvariantCulture) + "%";
+
+        // ---------- The game ----------
+
+        private void DrawPlay(bool repaint)
+        {
+            if (repaint)
+            {
+                labels.Draw(cam);
+                DrawBuildings();
+                foreach (var war in Game.Wars)
+                {
+                    var me = war.Find(Game.Player.Nation);
+                    bool flip = me != null && me.Side == 0;
+                    if (cam.orthographicSize < 75f) WarDrawing.Draw(war, labels, cam, flip ? Ours : Theirs, flip ? Theirs : Ours, ZoomedIn);
+                }
+            }
+            bool covered = window != Window.None || Game.Questions.Count > 0 || Game.Ending != null;
+            if (covered && !repaint) GUI.enabled = false; // what lies behind an open window can be seen but not clicked
+            DrawTop();
+            DrawNews();
+            DrawBar();
+            if (placing != null) DrawPlacing();
+            else if (Selected != null && Selected != Game.Player.Nation) DrawCard(Game.Of(Selected));
+            GUI.enabled = true;
+            if (Game == null || !covered) return;
+            if (Game.Ending != null) DrawEnding();
+            else if (Game.Questions.Count > 0) DrawQuestion(Game.Questions[0]);
+            else if (window == Window.Build) DrawBuild();
+            else if (window == Window.Money) DrawMoney();
+            else if (window == Window.People) DrawPeople();
+            else if (window == Window.Army) DrawArmy();
+            else if (window == Window.World) DrawWorld();
+            else if (window == Window.Help) DrawHelp();
+        }
+
+        private void DrawBuildings()
+        {
+            float perDegree = Screen.height / (2f * cam.orthographicSize) / Ui.Scale;
+            float size = Mathf.Clamp(perDegree * 1.1f, 0f, 30f);
+            foreach (var b in Game.Buildings)
+            {
+                bool mine = Map.NationAt(b.At) == Game.Player.Nation;
+                if (size < (mine ? 8f : 16f) || !labels.OnScreen(cam, b.At, out Vector2 p)) continue;
+                float s = Mathf.Max(size, 17f);
+                Ui.Icon(new Rect(p.x - s / 2f - 2f, p.y - s / 2f - 2f, s + 4f, s + 4f), "dot", new Color(0f, 0f, 0f, 0.65f));
+                Ui.Icon(new Rect(p.x - s / 2f, p.y - s / 2f, s, s), "dot", mine ? Color.white : new Color(0.86f, 0.87f, 0.9f));
+                float i = s * 0.62f;
+                Ui.Icon(new Rect(p.x - i / 2f, p.y - i / 2f, i, i), BuildIcons[(int)b.Kind], b.Kind == Build.Bank ? new Color(0.12f, 0.45f, 0.2f) : b.Kind == Build.Base ? new Color(0.25f, 0.27f, 0.32f) : Bad);
+            }
+        }
+
+        private void DrawTop()
+        {
+            var p = Game.Player;
+            var name = White(20);
+            name.fontStyle = FontStyle.Bold;
+            float wide = Mathf.Max(170f, name.CalcSize(new GUIContent(p.Name)).x);
+            var r = Panel(new Rect(20f, 20f, wide + 104f, 64f), Ui.Dark);
+            if (!Ui.Flag(new Vector2(r.x + 44f, r.center.y), 30f, FlagLibrary.Get(p.Nation.Flag))) Ui.Icon(new Rect(r.x + 28f, r.center.y - 15f, 30f, 30f), "globe", Color.white);
+            GUI.Label(new Rect(r.x + 84f, r.y + 8f, wide + 10f, 28f), p.Name, name);
+            GUI.Label(new Rect(r.x + 84f, r.y + 34f, wide + 10f, 24f), Game.Date, White(15));
+            if (GUI.Button(r, GUIContent.none, GUIStyle.none)) FlyTo(p.Nation);
+
+            double gain = Game.Income(p, p.Tax) - Game.Costs(p);
+            const float each = 238f;
+            var bar = Panel(new Rect(Mathf.Max(r.xMax + 16f, Ui.Width / 2f - each * 2f), 20f, each * 4f, 64f));
+            Number(new Rect(bar.x, bar.y, each, 64f), "coin", Cash(p.Money), (gain >= 0 ? "+" : "") + Cash(gain) + " a month", p.Money < 0 ? Bad : Ui.Ink, gain < 0 ? Bad : Good, Window.Money);
+            Number(new Rect(bar.x + each, bar.y, each, 64f), "swords", Ui.Short(p.Troops), "soldiers, strength " + p.Strength, Ui.Ink, Ui.Soft, Window.Army);
+            string feel = p.Mood < 15f ? "furious!" : p.Mood < 30f ? "angry" : p.Mood < 48f ? "not happy" : p.Mood < 70f ? "fine" : "happy";
+            Number(new Rect(bar.x + each * 2f, bar.y, each, 64f), "people", Mathf.RoundToInt(p.Mood) + " / 100", "your people are " + feel, p.Mood < 30f ? Bad : Ui.Ink, p.Mood < 30f ? Bad : Ui.Soft, Window.People);
+            Number(new Rect(bar.x + each * 3f, bar.y, each, 64f), "globe", Percent(Game.PlayerShare) + " of the world", "you win at " + Mathf.RoundToInt(Game.Goal * 100f) + "%", Ui.Ink, Ui.Soft, Window.World);
+        }
+
+        private void Number(Rect r, string icon, string big, string small, Color bigColor, Color smallColor, Window opens)
+        {
+            if (GUI.enabled && r.Contains(Event.current.mousePosition)) Ui.Round(new Rect(r.x + 5f, r.y + 5f, r.width - 10f, r.height - 10f), new Color(0f, 0f, 0f, 0.06f));
+            Ui.Icon(new Rect(r.x + 16f, r.center.y - 14f, 28f, 28f), icon, Ui.Ink);
+            GUI.Label(new Rect(r.x + 54f, r.y + 8f, r.width - 56f, 28f), big, Coloured(new GUIStyle(Ui.Text) { fontStyle = FontStyle.Bold, fontSize = 18, wordWrap = false }, bigColor));
+            GUI.Label(new Rect(r.x + 54f, r.y + 34f, r.width - 56f, 22f), small, Coloured(new GUIStyle(Ui.Small) { wordWrap = false }, smallColor));
+            if (GUI.Button(r, GUIContent.none, GUIStyle.none)) window = opens;
+        }
+
+        private void DrawNews()
+        {
+            int lines = Mathf.Min(6, log.Count);
+            if (lines == 0 && saveError == null) return;
+            var style = new GUIStyle(White(14)) { wordWrap = true, alignment = TextAnchor.UpperLeft };
+            float height = 18f;
+            for (int i = log.Count - lines; i < log.Count; i++) height += style.CalcHeight(new GUIContent(log[i]), 296f) + 5f;
+            var r = new Rect(Ui.Width - 340f, 100f, 320f, height);
+            GUI.Box(r, GUIContent.none, Ui.Dark); // the map under the news can still be clicked
+            float y = r.y + 10f;
+            for (int i = log.Count - lines; i < log.Count; i++)
+            {
+                float h = style.CalcHeight(new GUIContent(log[i]), 296f);
+                if (log[i].Contains(Game.Player.Name) || log[i].StartsWith("You")) Ui.Fill(new Rect(r.x + 6f, y + 2f, 3f, h - 4f), new Color(1f, 0.8f, 0.25f));
+                GUI.Label(new Rect(r.x + 14f, y, 296f, h), log[i], style);
+                y += h + 5f;
+            }
+            if (saveError != null) GUI.Label(new Rect(r.x, r.yMax + 4f, 320f, 44f), saveError, Coloured(Ui.Small, Bad));
+        }
+
+        private void DrawBar()
+        {
+            const float b = 88f;
+            var r = Panel(new Rect(Ui.Width / 2f - b * 4.5f - 12f, Ui.Height - 102f, b * 9f + 24f, 84f));
+            float x = r.x + 12f;
+            bool Button(string icon, string text, bool on)
+            {
+                x += b;
+                return Ui.BarButton(new Rect(x - b + 2f, r.y + 8f, b - 4f, r.height - 16f), icon, text, on);
+            }
+            if (Button("menu", "Menu", false)) { GetComponent<MainMenu>().Open(); return; }
+            if (Button("bank", "Build", window == Window.Build)) Toggle(Window.Build);
+            if (Button("coin", "Money", window == Window.Money)) Toggle(Window.Money);
+            if (Button("people", "People", window == Window.People)) Toggle(Window.People);
+            if (Button("swords", "Army", window == Window.Army)) Toggle(Window.Army);
+            if (Button("globe", "World", window == Window.World)) Toggle(Window.World);
+            if (Button("help", "Help", window == Window.Help)) Toggle(Window.Help);
+            if (Button(paused ? "play" : "pause", paused ? "Go on" : "Pause", paused)) paused = !paused;
+            if (Button("speed", Speeds[speed] + "x", false)) speed = (speed + 1) % Speeds.Length;
+        }
+
+        private void Toggle(Window w)
+        {
+            window = window == w ? Window.None : w;
+            placing = null;
+            scroll = Vector2.zero;
+        }
+
+        private void DrawPlacing()
+        {
+            var r = Panel(new Rect(Ui.Width / 2f - 320f, Ui.Height - 178f, 640f, 62f));
+            GUI.Label(new Rect(r.x + 22f, r.y + 18f, 440f, 28f), "Click a place in your country for the " + BuildNames[(int)placing.Value].ToLowerInvariant() + ".", Ui.Text);
+            if (Ui.IconButton(new Rect(r.xMax - 140f, r.y + 10f, 122f, 42f), "close", "Cancel")) placing = null;
+        }
+
+        private void DrawCard(Realm n)
+        {
+            var me = Game.Player;
+            var r = Panel(new Rect(Ui.Width / 2f - 400f, Ui.Height - 246f, 800f, 132f));
+            float x = r.x + 22f;
+            if (Ui.Flag(new Vector2(x + 34f, r.y + 36f), 40f, FlagLibrary.Get(n.Nation.Flag))) x += 88f;
+            bool friend = Game.AreFriends(me, n), enemy = Game.AreEnemies(me, n);
+            GUI.Label(new Rect(x, r.y + 10f, r.xMax - x - 60f, 32f), n.Name, new GUIStyle(Ui.Title) { fontSize = 22, wordWrap = false });
+            string state = enemy ? "At war with you" : friend ? "Your ally" : Game.AtWar(n) ? "Fighting another war" : "At peace";
+            float feeling = Game.Feeling(me, n);
+            string likes = enemy ? "" : friend ? feeling > 70f ? ", very loyal" : feeling > 45f ? ", loyal" : ", may betray you" : feeling > 35f ? ", likes you" : feeling < -35f ? ", hates you" : "";
+            GUI.Label(new Rect(x, r.y + 42f, r.xMax - x - 20f, 24f),
+                      state + likes + "     Soldiers: " + Ui.Short(n.Troops) + "     Strength: " + n.Strength + "     People: " + Ui.Short(n.Nation.Population),
+                      Coloured(new GUIStyle(Ui.Small) { fontSize = 15, wordWrap = false }, enemy ? Bad : friend ? Good : Ui.Soft));
+            if (Ui.Flat(new Rect(r.xMax - 52f, r.y + 8f, 42f, 42f), "close")) { Select(null); return; }
+
+            float w = (r.width - 44f - 24f) / 3f, y = r.y + 76f;
+            Rect Spot(int i) => new Rect(r.x + 22f + i * (w + 12f), y, w, 42f);
+            if (enemy)
+            {
+                if (!Game.CanAsk(me)) GUI.Label(Spot(0), "Ask again in " + Campaign.Months(me.AskAgain - Game.Month), Ui.SmallCentre);
+                else if (Ui.IconButton(Spot(0), "flag", "Ask for peace (" + Mathf.RoundToInt(Game.PeaceChance(me) * 100f) + "%)", true))
+                {
+                    Say(Game.AskForPeace() ? "Peace!" : "They said no.");
+                    paused = false;
+                }
+                GUI.Label(new Rect(Spot(1).x, y + 2f, w * 2f + 12f, 40f), "Both sides keep the land they hold now.", Ui.Small);
+                return;
+            }
+            string why = Game.WhyNoWar(me, n);
+            if (Ui.IconButton(Spot(0), "swords", friend ? "Betray them" : "Declare war"))
+            {
+                if (why != null) Say(why);
+                else AskWar(n, friend);
+            }
+            if (friend) { if (Ui.IconButton(Spot(1), "close", "End the alliance")) Game.EndFriendship(me, n); }
+            else if (n.Tiny) GUI.Label(Spot(1), "Too small to be an ally", Ui.SmallCentre);
+            else if (!Game.CanAsk(n)) GUI.Label(Spot(1), "Ask again in " + Campaign.Months(n.AskAgain - Game.Month), Ui.SmallCentre);
+            else if (Ui.IconButton(Spot(1), "people", "Be allies (" + Mathf.RoundToInt(Game.FriendChance(me, n) * 100f) + "%)"))
+                Say(Game.AskToBeFriends(n) ? n.Name + " is your ally now!" : n.Name + " said no. A gift may help.");
+            if (Ui.IconButton(Spot(2), "coin", "Gift " + Cash(Game.GiftPrice(n))))
+                Say(Game.Gift(me, n) ? n.Name + " is happy with your gift." : "You don't have enough money.");
+        }
+
+        private void AskWar(Realm n, bool friend)
+        {
+            var helpers = Game.FriendsOf(n);
+            string text = n.Name + " has " + Ui.Short(n.Troops) + " soldiers. You have " + Ui.Short(Game.Player.Troops) + ". A war costs money, and your people get tired of it.";
+            if (helpers.Count > 0) text += " Its allies may help: " + string.Join(", ", helpers.GetRange(0, Mathf.Min(4, helpers.Count)).ConvertAll(f => f.Name)) + (helpers.Count > 4 ? " and more." : ".");
+            if (friend) text += " They trust you, and everybody will remember this.";
+            Game.Questions.Add(new Question { Title = friend ? "Betray " + n.Name + "?" : "War with " + n.Name + "?", Flag = n.Nation, Text = text, Yes = "Attack!", No = "Not now", OnYes = () => { Game.DeclareWar(Game.Player, n); Select(null); paused = false; } });
+        }
+
+        // ---------- Windows ----------
+
+        private void DrawBuild()
+        {
+            var r = Dialog("Build", 760f, 440f, true);
+            var p = Game.Player;
+            GUI.Label(new Rect(r.x + 28f, r.y + 58f, 600f, 26f), "You have " + Cash(p.Money) + ". Spend it wisely!", Ui.Text);
+            int[] count = { p.Banks, p.Bases, p.Hospitals };
+            for (int i = 0; i < 3; i++)
+            {
+                var row = new Rect(r.x + 24f, r.y + 100f + i * 106f, r.width - 48f, 94f);
+                Ui.Round(row, new Color(0.1f, 0.2f, 0.5f, 0.05f));
+                Ui.Icon(new Rect(row.x + 18f, row.center.y - 22f, 44f, 44f), BuildIcons[i], Ui.Ink);
+                GUI.Label(new Rect(row.x + 82f, row.y + 14f, 380f, 30f), BuildNames[i] + "   (you have " + count[i] + ")", new GUIStyle(Ui.Title) { fontSize = 19 });
+                string more = i == 0 ? " About " + Cash(Campaign.BankPays(p)) + " a month." : "";
+                GUI.Label(new Rect(row.x + 82f, row.y + 42f, 400f, 46f), BuildTips[i] + more, Ui.Small);
+                double price = Game.Price(p, (Build)i);
+                GUI.enabled = p.Money >= price;
+                if (Ui.IconButton(new Rect(row.xMax - 212f, row.center.y - 24f, 196f, 48f), "plus", Cash(price), p.Money >= price))
+                {
+                    placing = (Build)i;
+                    window = Window.None;
+                    FlyTo(p.Nation);
+                }
+                GUI.enabled = true;
+            }
+        }
+
+        private void DrawMoney()
+        {
+            var r = Dialog("Money", 620f, 412f, true);
+            var p = Game.Player;
+            float x = r.x + 28f, y = r.y + 70f, w = r.width - 56f;
+            GUI.Label(new Rect(x, y, w, 26f), "How much tax do your people pay?", Ui.Text);
+            string[] taxes = { "Low", "Normal", "High" };
+            for (int i = 0; i < 3; i++)
+                if (Ui.IconButton(new Rect(x + i * (w + 10f) / 3f, y + 32f, (w - 20f) / 3f, 44f), null, taxes[i], (int)p.Tax == i)) { p.Tax = (Tax)i; changed = true; }
+            GUI.Label(new Rect(x, y + 82f, w, 24f), p.Tax == Tax.Low ? "Less money, but happy people." : p.Tax == Tax.High ? "Lots of money, but the people get angry." : "The people think this is fair.", Ui.Small);
+            y += 122f;
+            double income = Game.Income(p, p.Tax), costs = Game.Costs(p);
+            Line(x, ref y, w, "Taxes and banks (" + p.Banks + ") every month", "+" + Cash(income), Good);
+            Line(x, ref y, w, Game.AtWar(p) ? "Army and buildings, and war is expensive" : "Army and buildings", "-" + Cash(costs), Bad);
+            Line(x, ref y, w, "Left over every month", (income >= costs ? "+" : "") + Cash(income - costs), income >= costs ? Good : Bad);
+            y += 12f;
+            Line(x, ref y, w, "You have", Cash(p.Money), p.Money < 0 ? Bad : Ui.Ink);
+            string warning = "You can borrow up to " + Cash(-Game.DebtLimit(p)) + ". If you owe more, you go bankrupt.";
+            if (income < costs)
+            {
+                double months = (p.Money - Game.DebtLimit(p)) / (costs - income);
+                warning += " At this speed that is in " + Campaign.Months(Math.Max(1, (int)months)) + "!";
+            }
+            GUI.Label(new Rect(x, y + 4f, w, 48f), warning, Coloured(Ui.Small, income < costs || p.Money < 0 ? Bad : Ui.Soft));
+        }
+
+        private static void Line(float x, ref float y, float w, string text, string value, Color color)
+        {
+            GUI.Label(new Rect(x, y, w - 180f, 28f), text, Ui.Text);
+            GUI.Label(new Rect(x + w - 190f, y, 190f, 28f), value, Coloured(new GUIStyle(Ui.Text) { alignment = TextAnchor.UpperRight, fontStyle = FontStyle.Bold }, color));
+            y += 34f;
+        }
+
+        private void DrawPeople()
+        {
+            var r = Dialog("Your people", 560f, 440f, true);
+            var p = Game.Player;
+            float x = r.x + 28f, y = r.y + 72f, w = r.width - 56f;
+            var bar = new Rect(x, y, w, 22f);
+            Ui.Round(bar, new Color(0f, 0f, 0f, 0.12f));
+            Color color = p.Mood < 30f ? Bad : p.Mood < 48f ? new Color(0.93f, 0.6f, 0.1f) : Good;
+            if (p.Mood > 4f) Ui.Round(new Rect(bar.x, bar.y, bar.width * p.Mood / 100f, bar.height), color);
+            var why = new List<string>();
+            float goal = Game.MoodGoal(p, why);
+            GUI.Label(new Rect(x, y + 30f, w, 26f), "Happy: " + Mathf.RoundToInt(p.Mood) + " of 100, going to " + Mathf.RoundToInt(goal), Ui.Text);
+            y += 70f;
+            foreach (string line in why)
+            {
+                GUI.Label(new Rect(x, y, w, 26f), line, Coloured(Ui.Text, line[0] == '-' ? Bad : Good));
+                y += 27f;
+            }
+            if (why.Count == 0) GUI.Label(new Rect(x, y, w, 26f), "Nothing special makes them happy or angry.", Ui.Text);
+            GUI.Label(new Rect(x, r.yMax - 84f, w, 66f), "Angry people work less, so you earn less. If they stay furious for too long, they throw you out! Low taxes, hospitals and peace make them happy.", Ui.Small);
+        }
+
+        private void DrawArmy()
+        {
+            var r = Dialog("Army", 680f, 444f, true);
+            var p = Game.Player;
+            float x = r.x + 28f, y = r.y + 66f, w = r.width - 56f;
+            GUI.Label(new Rect(x, y, w, 26f), "Soldiers: " + Ui.Short(p.Troops) + " of at most " + Ui.Short(Campaign.MostTroops(p)) + "     Strength: " + p.Strength + " of 100", Ui.Text);
+            GUI.Label(new Rect(x, y + 26f, w, 24f), "Soldiers cost money every month. Military bases make room for more.", Ui.Small);
+            y += 62f;
+            double more = Math.Min(Game.RecruitCount(p), Campaign.MostTroops(p) - p.Troops);
+            if (Choice(x, ref y, w, "plus", "Get " + Ui.Short(Math.Max(0, more)) + " soldiers", Cash(Game.RecruitPrice(p)), more >= 1 && p.Money >= Game.RecruitPrice(p))) Game.Recruit(p);
+            if (Choice(x, ref y, w, "star", "Train them: strength +2", p.Training >= 40 || p.Strength >= 100 ? "Best" : Cash(Game.TrainPrice(p)), p.Money >= Game.TrainPrice(p) && p.Training < 40 && p.Strength < 100)) Game.Train(p);
+            if (Choice(x, ref y, w, "hand", "Send some soldiers home", "Free", !Game.AtWar(p) && p.Troops > 1000)) Game.SendHome(p);
+            y += 10f;
+            GUI.Label(new Rect(x, y, w, 26f), "How do they fight?", Ui.Text);
+            y += 30f;
+            for (int i = 0; i < 6; i++)
+            {
+                var b = new Rect(x + i % 3 * (w + 8f) / 3f, y + i / 3 * 48f, (w - 16f) / 3f, 42f);
+                if (Ui.IconButton(b, null, StrategyNames[i], (int)p.Strategy == i)) p.Strategy = (WarStrategy)i;
+            }
+        }
+
+        private static bool Choice(float x, ref float y, float w, string icon, string text, string price, bool can)
+        {
+            Ui.Icon(new Rect(x + 6f, y + 8f, 28f, 28f), icon, Ui.Ink);
+            GUI.Label(new Rect(x + 50f, y + 10f, w - 250f, 28f), text, Ui.Text);
+            GUI.enabled = can;
+            bool pressed = Ui.IconButton(new Rect(x + w - 190f, y, 190f, 44f), null, price, can);
+            GUI.enabled = true;
+            y += 54f;
+            return pressed;
+        }
+
+        private void DrawWorld()
+        {
+            var r = Dialog("The world", 760f, Mathf.Min(700f, Ui.Height - 40f), true);
+            var p = Game.Player;
+            float x = r.x + 28f, w = r.width - 56f;
+            GUI.Label(new Rect(x, r.y + 58f, w, 26f), "You hold " + Percent(Game.PlayerShare) + " of the world's land. You win at " + Mathf.RoundToInt(Game.Goal * 100f) + "%.", Ui.Text);
+
+            var rows = new List<(string text, Realm realm, Color color)> { ("Your allies", null, Good) };
+            foreach (var f in Game.FriendsOf(p)) rows.Add((f.Name, f, Ui.Ink));
+            if (rows.Count == 1) rows.Add(("Nobody yet. Click a country on the map to ask.", null, Ui.Soft));
+            foreach (var war in Game.Wars)
+            {
+                rows.Add(("War, month " + Mathf.Max(1, (int)(war.Clock / Campaign.MonthSeconds)), null, Bad));
+                for (int side = 0; side < 2; side++)
+                {
+                    foreach (var f in war.Fighters)
+                        if (f.Side == side) rows.Add((f.Nation.Name + (f.Out ? " (beaten)" : ", " + Ui.Short(f.Active + f.Reserve) + " soldiers"), Game.Of(f.Nation), f.Out ? Ui.Soft : Ui.Ink));
+                    if (side == 0) rows.Add(("against", null, Ui.Soft));
+                }
+            }
+            rows.Add(("Biggest armies", null, Ui.Accent));
+            var top = Game.Realms.FindAll(q => !q.Dead);
+            top.Sort((a, b) => b.Troops.CompareTo(a.Troops));
+            for (int i = 0; i < Mathf.Min(10, top.Count); i++) rows.Add((i + 1 + ". " + top[i].Name + ", " + Ui.Short(top[i].Troops) + " soldiers, strength " + top[i].Strength, top[i], Ui.Ink));
+
+            var view = new Rect(x, r.y + 96f, w, r.height - 116f);
+            scroll = GUI.BeginScrollView(view, scroll, new Rect(0, 0, w - 20f, rows.Count * 34f));
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var row = new Rect(0, i * 34f, w - 20f, 32f);
+                bool title = rows[i].realm == null;
+                if (!title) Ui.Flag(new Vector2(row.x + 26f, row.center.y), 20f, FlagLibrary.Get(rows[i].realm.Nation.Flag));
+                var style = Coloured(new GUIStyle(Ui.Text) { wordWrap = false, fontStyle = title ? FontStyle.Bold : FontStyle.Normal }, rows[i].color);
+                GUI.Label(new Rect(row.x + (title ? 4f : 60f), row.y + 5f, row.width - 60f, 26f), rows[i].text, style);
+                if (title || rows[i].realm.Dead || !GUI.Button(row, GUIContent.none, GUIStyle.none)) continue;
+                window = Window.None;
+                Select(rows[i].realm.Nation);
+                FlyTo(rows[i].realm.Nation);
+            }
+            GUI.EndScrollView();
+        }
+
+        private void DrawHelp()
+        {
+            var r = Dialog("How to play", 760f, 560f, true);
+            string[] lines =
+            {
+                "You lead " + Game.Player.Name + ". All other countries are bots, and time goes on by itself.",
+                "Build banks to earn money. Build military bases for a bigger and stronger army. Build hospitals to make people happy.",
+                "Watch your money! If you owe too much, your country goes bankrupt.",
+                "Watch your people! High taxes and long wars make them angry, and furious people throw you out.",
+                "Click another country to declare war, make an alliance or send a gift. Click an enemy to ask for peace.",
+                "Allies help you in a war, but an ally can betray you. Keep them happy with gifts.",
+                "Win wars to take land. You win the game when you hold " + Mathf.RoundToInt(Game.Goal * 100f) + "% of the world's land.",
+                "The Pause button stops time. Your game is saved when you go to the menu or close the game.",
+            };
+            float y = r.y + 68f;
+            foreach (string line in lines)
+            {
+                float h = Ui.Text.CalcHeight(new GUIContent(line), r.width - 84f);
+                Ui.Icon(new Rect(r.x + 30f, y + 7f, 10f, 10f), "dot", Ui.Accent);
+                GUI.Label(new Rect(r.x + 54f, y, r.width - 84f, h), line, Ui.Text);
+                y += h + 9f;
+            }
+            if (Ui.IconButton(new Rect(r.center.x - 110f, r.yMax - 66f, 220f, 48f), "play", "Play", true)) window = Window.None;
+        }
+
+        // ---------- Questions and the end ----------
+
+        private void DrawQuestion(Question q)
+        {
+            string words = q.Words;
+            float textHeight = Ui.Text.CalcHeight(new GUIContent(words), 504f);
+            var r = Dialog("", 560f, 250f + textHeight, false);
+            Ui.Flag(new Vector2(r.center.x, r.y + 52f), 52f, q.Flag != null ? FlagLibrary.Get(q.Flag.Flag) : null);
+            GUI.Label(new Rect(r.x + 10f, r.y + 90f, r.width - 20f, 40f), q.Title, new GUIStyle(Ui.Title) { alignment = TextAnchor.MiddleCenter });
+            GUI.Label(new Rect(r.x + 28f, r.y + 140f, r.width - 56f, textHeight + 4f), words, new GUIStyle(Ui.Text) { alignment = TextAnchor.UpperCenter });
+            bool two = !string.IsNullOrEmpty(q.No);
+            float y = r.yMax - 72f;
+            bool yes = Ui.IconButton(two ? new Rect(r.center.x + 8f, y, 236f, 48f) : new Rect(r.center.x - 130f, y, 260f, 48f), "check", q.Yes, true);
+            bool no = two && Ui.IconButton(new Rect(r.center.x - 244f, y, 236f, 48f), "close", q.No);
+            if (!yes && !no) return;
+            Game.Questions.Remove(q);
+            changed = true;
+            (yes ? q.OnYes : q.OnNo)?.Invoke();
+            Game.DropOldQuestions();
+        }
+
+        private void DrawEnding()
+        {
+            var r = Dialog("", 620f, 320f, false);
+            Ui.Flag(new Vector2(r.center.x, r.y + 62f), 64f, FlagLibrary.Get(Game.Player.Nation.Flag));
+            GUI.Label(new Rect(r.x + 10f, r.y + 108f, r.width - 20f, 46f), Game.Won ? "You won!" : "Game over", Coloured(new GUIStyle(Ui.Title) { alignment = TextAnchor.MiddleCenter, fontSize = 32 }, Game.Won ? Good : Bad));
+            GUI.Label(new Rect(r.x + 40f, r.y + 160f, r.width - 80f, 60f), Game.Ending + " It is " + Game.Date + ".", new GUIStyle(Ui.Text) { alignment = TextAnchor.UpperCenter });
+            if (Game.Won && Ui.IconButton(new Rect(r.center.x - 254f, r.yMax - 74f, 246f, 50f), "play", "Play on")) { Game.PlayOn(); return; }
+            if (!Ui.IconButton(Game.Won ? new Rect(r.center.x + 8f, r.yMax - 74f, 246f, 50f) : new Rect(r.center.x - 130f, r.yMax - 74f, 260f, 50f), "reset", "New game", true)) return;
+            try { if (File.Exists(SavePath)) File.Delete(SavePath); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Debug.LogWarning("[Wars] " + e.Message); }
+            NewGame();
+        }
+
+        private void OnDestroy() => labels?.Clear();
+    }
+}
