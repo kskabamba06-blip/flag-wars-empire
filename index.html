@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Flag Wars: Empire</title>
+<link rel="shortcut icon" href="TemplateData/favicon.ico">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #050d1c; color: #fff; font-family: system-ui, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px; }
+  #loading h1 { margin: 0 0 18px; letter-spacing: 2px; }
+  #track { width: min(360px, 80vw); height: 10px; border-radius: 5px; background: #24324d; }
+  #bar { width: 0; height: 100%; border-radius: 5px; background: #3373ff; }
+  #turn { position: fixed; top: 0; left: 0; right: 0; padding: 10px; background: #3373ff; text-align: center; display: none; }
+  @media (orientation: portrait) and (pointer: coarse) { #turn { display: block; } }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="turn">Turn your phone sideways to play</div>
+<div id="loading"><h1>FLAG WARS: EMPIRE</h1><div id="track"><div id="bar"></div></div><p id="note">Loading. The first time takes a while.</p></div>
+<script src="Build/web.loader.js"></script>
+<script>
+  const canvas = document.getElementById('unity-canvas');
+  canvas.addEventListener('contextmenu', e => e.preventDefault()); // the right button drags the map
+  createUnityInstance(canvas, {
+    dataUrl: 'Build/web.data.unityweb',
+    frameworkUrl: 'Build/web.framework.js.unityweb',
+    codeUrl: 'Build/web.wasm.unityweb',
+    streamingAssetsUrl: 'StreamingAssets',
+    companyName: 'Flag Wars Empire',
+    productName: 'Flag Wars Empire',
+    productVersion: '1.1.0',
+    autoSyncPersistentDataPath: true,
+    devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+  }, p => { document.getElementById('bar').style.width = (100 * p) + '%'; })
+    .then(() => document.getElementById('loading').remove())
+    .catch(() => { document.getElementById('note').textContent = 'The game could not start on this device. Try it on a computer.'; });
+</script>
+</body>
+</html>
