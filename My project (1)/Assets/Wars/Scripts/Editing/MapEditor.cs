@@ -90,6 +90,12 @@ namespace Wars
             Debug.Log($"[Wars] Map editor ready: {Map.Nations.Count} countries, {Map.Regions.Count} pieces of land.");
         }
 
+        private void OnApplicationFocus(bool focus)
+        {
+            if (focus || Application.platform != RuntimePlatform.WebGLPlayer) return;
+            if (Map != null && changedSinceSave) Save(AutosaveName);
+        }
+
         private void OnApplicationQuit()
         {
             War?.Leave();

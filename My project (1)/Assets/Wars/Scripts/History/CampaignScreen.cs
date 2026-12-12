@@ -88,6 +88,10 @@ namespace Wars
 
         private void OnApplicationQuit() => Save();
 
+        // A web page or phone app can be closed without warning, so it saves whenever you look away.
+        private void OnApplicationFocus(bool focus) { if (!focus) Save(); }
+        private void OnApplicationPause(bool pause) { if (pause) Save(); }
+
         private void Save()
         {
             if (Game == null || !changed) return;

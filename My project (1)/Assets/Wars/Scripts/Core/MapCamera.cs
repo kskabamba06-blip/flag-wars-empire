@@ -88,7 +88,8 @@ namespace Wars
                 pan -= GameInput.PointerDelta * (2f * size / Mathf.Max(1, Screen.height));
 
             float scroll = blocked ? 0f : GameInput.Scroll;
-            bool zooming = Mathf.Abs(scroll) > 0.01f;
+            if (GameInput.ByTouch) leftHeld &= !GameInput.DragHeld; // two fingers took over
+            bool zooming = Mathf.Abs(scroll) > 0.001f;
             float newSize = zooming ? Mathf.Clamp(size * Mathf.Pow(1f - zoomStep, scroll), minZoom, maxZoom) : size;
 
             if (view != null && view.Globe)

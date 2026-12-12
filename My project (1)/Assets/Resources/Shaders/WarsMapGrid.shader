@@ -15,7 +15,7 @@ Shader "Wars/MapGrid"
         Pass
         {
             CGPROGRAM
-            #pragma target 4.5
+            #pragma target 3.5 // low enough for web browsers and phones
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
@@ -48,7 +48,8 @@ Shader "Wars/MapGrid"
                 int2 c = int2(floor(cell));
                 c.x = (c.x + CELLS.x) & (CELLS.x - 1);
                 c.y = clamp(c.y, 0, CELLS.y - 1);
-                return (int)(t.Load(int3(c, 0)).r * 65535 + 0.5);
+                float2 two = t.Load(int3(c, 0)).rg * 255 + 0.5; // the number's low and high half: every browser and phone can hold these
+                return (int)two.r + 256 * (int)two.g;
             }
 
             // Is anything else within this many cells?

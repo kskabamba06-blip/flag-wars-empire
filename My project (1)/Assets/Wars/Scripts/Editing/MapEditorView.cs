@@ -73,7 +73,13 @@ namespace Wars
         }
 
         private static Texture2D CellTexture(string label, int width, int height) =>
-            new Texture2D(width, height, TextureFormat.R16, false, true) { name = label, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            new Texture2D(width, height, TextureFormat.RG16, false, true) { name = label, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+
+        // Web browsers can't copy from picture to picture on the graphics card, so there the pictures go up from memory.
+        private static bool CanCopy => Application.platform != RuntimePlatform.WebGLPlayer;
+        private bool flagsWaiting;
+        private float ownersSent;
+        private Texture2D flagReader;
 
         private void OnEnable() => ApplyGlobe();
         private void OnDisable() => Shader.SetGlobalFloat(GlobeId, 0f);
@@ -199,6 +205,8 @@ namespace Wars
             }
             looks.SetPixels(pixels);
             looks.Apply(false);
+            if (flagsWaiting) flags.Apply(true);
+            flagsWaiting = false;
             WritePlaces();
         }
 
@@ -264,9 +272,14 @@ namespace Wars
                 {
                     name = "Flags", wrapMode = TextureWrapMode.Mirror, filterMode = FilterMode.Trilinear, anisoLevel = 2, hideFlags = HideFlags.DontSave,
                 };
-                bigger.Apply(false, true);
-                for (int i = 0; i < flagPlaces.Count; i++)
-                    for (int m = 0; m < bigger.mipmapCount; m++) Graphics.CopyTexture(flags, i, m, bigger, i, m);
+                if (CanCopy)
+                {
+                    bigger.Apply(false, true);
+                    for (int i = 0; i < flagPlaces.Count; i++)
+                        for (int m = 0; m < bigger.mipmapCount; m++) Graphics.CopyTexture(flags, i, m, bigger, i, m);
+                }
+                else
+                    for (int i = 0; i < flagPlaces.Count; i++) bigger.SetPixels32(flags.GetPixels32(i, 0), i, 0);
                 if (flags != null) Destroy(flags);
                 flags = bigger;
                 material.SetTexture("_Flags", flags);
@@ -276,7 +289,18 @@ namespace Wars
             place = flagPlaces.Count;
             Graphics.Blit(picture, flagBrush);
             flagBrush.GenerateMips();
-            for (int m = 0; m < flags.mipmapCount; m++) Graphics.CopyTexture(flagBrush, 0, m, flags, place, m);
+            if (CanCopy)
+                for (int m = 0; m < flags.mipmapCount; m++) Graphics.CopyTexture(flagBrush, 0, m, flags, place, m);
+            else
+            {
+                if (flagReader == null) flagReader = new Texture2D(FlagWidth, FlagHeight, TextureFormat.RGBA32, false) { hideFlags = HideFlags.DontSave };
+                var before = RenderTexture.active;
+                RenderTexture.active = flagBrush;
+                flagReader.ReadPixels(new Rect(0, 0, FlagWidth, FlagHeight), 0, 0);
+                RenderTexture.active = before;
+                flags.SetPixels32(flagReader.GetPixels32(), place, 0);
+                flagsWaiting = true;
+            }
             flagPlaces[flag] = place;
             return place;
         }
@@ -289,8 +313,10 @@ namespace Wars
             foreach (bool dirty in land.DirtyTiles)
                 if (dirty) changed++;
             if (changed == 0) return;
-            if (changed > 24)
+            if (!CanCopy && Time.unscaledTime - ownersSent < 0.2f) return; // the whole map goes up each time
+            if (changed > 24 || !CanCopy)
             {
+                ownersSent = Time.unscaledTime;
                 owners.SetPixelData(land.Owner, 0);
                 owners.Apply(false);
                 System.Array.Clear(land.DirtyTiles, 0, land.DirtyTiles.Length);
@@ -463,7 +489,7 @@ namespace Wars
 
         private void OnDestroy()
         {
-            foreach (var o in new Object[] { owners, regions, looks, places, piece, flags, material, grid })
+            foreach (var o in new Object[] { owners, regions, looks, places, piece, flags, flagReader, material, grid })
                 if (o != null) Destroy(o);
             if (flagBrush == null) return;
             flagBrush.Release();

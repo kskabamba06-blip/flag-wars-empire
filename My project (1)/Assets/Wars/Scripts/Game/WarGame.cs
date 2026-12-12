@@ -105,7 +105,10 @@ namespace Wars
                 if (hovered != Hovered) { Hovered = hovered; mapDirty = true; }
 
                 if (GameInput.CancelPressed) Select(null);
-                if (GameInput.ClickPressed && !overUi) OnMapClicked(hovered);
+                // A finger can also be dragging the map, so a tap counts when it lifts.
+                var view = cam != null ? cam.GetComponent<MapCamera>() : null;
+                bool clicked = GameInput.ByTouch ? GameInput.ClickReleased && (view == null || !view.LeftDragged) : GameInput.ClickPressed;
+                if (clicked && !overUi) OnMapClicked(hovered);
                 if (IsPlayersTurn && GameInput.EndTurnPressed) EndTurn();
             }
 

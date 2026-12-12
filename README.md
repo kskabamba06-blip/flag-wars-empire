@@ -1,5 +1,7 @@
 # Flag Wars: Empire
 
+**[Play it in your browser](https://kskabamba06-blip.github.io/flag-wars-empire/)** (free, also on phones: turn your phone sideways)
+
 **[Download the game for Windows](../../releases/latest)** (free)
 
 ![Fighting a war](pictures/war.jpg)

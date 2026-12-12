@@ -8,7 +8,9 @@ namespace Wars
     public static class Ui
     {
         /// <summary>Everything is made for a screen 1080 high. In a small window it is drawn bigger than that, so that the letters can still be read.</summary>
-        public static float Scale => Mathf.Max(Screen.height / 1080f, Mathf.Min(0.74f, Mathf.Min(Screen.height / 700f, Screen.width / 1440f)));
+        public static float Scale => Application.isMobilePlatform
+            ? Mathf.Min(Screen.height / 700f, Screen.width / 1440f) // a small screen: as big as still fits
+            : Mathf.Max(Screen.height / 1080f, Mathf.Min(0.74f, Mathf.Min(Screen.height / 700f, Screen.width / 1440f)));
         public static float Width => Screen.width / Scale;
         public static float Height => Screen.height / Scale;
 
