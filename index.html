@@ -2,42 +2,157 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flag Wars: Empire | Free world map war game</title>
+<meta name="description" content="A free world map war game. Lead any country from 1683 to 1962, make allies, and fight the bots. Play in your browser or on your phone.">
+<meta name="theme-color" content="#050d1c">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Flag Wars: Empire</title>
-<link rel="shortcut icon" href="TemplateData/favicon.ico">
+<meta name="apple-mobile-web-app-title" content="Flag Wars">
+<meta property="og:title" content="Flag Wars: Empire">
+<meta property="og:description" content="Lead any country from 1683 to 1962 and fight the bots. Free, in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kskabamba06-blip.github.io/flag-wars-empire/">
+<meta property="og:image" content="https://kskabamba06-blip.github.io/flag-wars-empire/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #050d1c; color: #fff; font-family: system-ui, sans-serif; }
-  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
-  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px; }
-  #loading h1 { margin: 0 0 18px; letter-spacing: 2px; }
-  #track { width: min(360px, 80vw); height: 10px; border-radius: 5px; background: #24324d; }
-  #bar { width: 0; height: 100%; border-radius: 5px; background: #3373ff; }
-  #turn { position: fixed; top: 0; left: 0; right: 0; padding: 10px; background: #3373ff; text-align: center; display: none; }
+  :root { --bg: #050d1c; --panel: #0e1a31; --line: #22335a; --text: #f2f5fc; --muted: #aab6d0; --accent: #3373ff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 system-ui, "Segoe UI", sans-serif; }
+  a { color: #8fb4ff; }
+  main, footer { max-width: 1000px; margin: 0 auto; padding: 0 20px; }
+  .hero { position: relative; padding: clamp(56px, 13vh, 130px) 20px; text-align: center; background: linear-gradient(rgba(5,13,28,.62), rgba(5,13,28,.72) 60%, var(--bg)), url(war.jpg) center/cover; }
+  h1 { margin: 0; font-size: clamp(40px, 10vw, 92px); line-height: 1; letter-spacing: .01em; }
+  h1 span { display: block; margin-top: .5em; font-size: .26em; font-weight: 600; letter-spacing: .7em; text-indent: .7em; }
+  .hero p { max-width: 560px; margin: 24px auto 30px; font-size: clamp(17px, 2.4vw, 21px); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  .btn { display: inline-block; min-height: 52px; padding: 13px 28px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .btn.main { background: var(--accent); border-color: var(--accent); padding-inline: 44px; font-size: 20px; }
+  .btn:hover { filter: brightness(1.12); }
+  .btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  .small { color: var(--muted); font-size: 15px; }
+  h2 { margin: 56px 0 14px; font-size: 28px; line-height: 1.2; }
+  .years { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; margin: 0; list-style: none; }
+  .years li { flex: 1 1 210px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .years b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; color: #8fb4ff; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 8px 40px; }
+  .cols h3 { margin: 12px 0 2px; font-size: 19px; }
+  .cols p { margin: 0; color: var(--muted); }
+  figure { margin: 56px 0 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
+  footer { margin-top: 64px; padding-block: 24px 40px; border-top: 1px solid var(--line); }
+
+  #game { position: fixed; inset: 0; background: var(--bg); display: none; }
+  body.playing { overflow: hidden; }
+  body.playing #game { display: block; }
+  body.playing .page { display: none; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; outline: none; }
+  #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px; background: var(--bg); }
+  #loading strong { font-size: 26px; margin-bottom: 18px; }
+  #track { width: min(360px, 80vw); height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+  #bar { width: 0; height: 100%; background: var(--accent); }
+  #turn { position: absolute; top: 0; left: 0; right: 0; padding: 10px; background: var(--accent); text-align: center; display: none; }
   @media (orientation: portrait) and (pointer: coarse) { #turn { display: block; } }
 </style>
 </head>
 <body>
-<canvas id="unity-canvas" tabindex="-1"></canvas>
-<div id="turn">Turn your phone sideways to play</div>
-<div id="loading"><h1>FLAG WARS: EMPIRE</h1><div id="track"><div id="bar"></div></div><p id="note">Loading. The first time takes a while.</p></div>
-<script src="Build/web.loader.js"></script>
+<div class="page">
+  <header class="hero">
+    <h1>FLAG WARS<span>EMPIRE</span></h1>
+    <p>Pick a year, pick a country, and try to rule the world before your allies betray you.</p>
+    <div class="buttons">
+      <button class="btn main" id="play">Play free</button>
+      <button class="btn" id="install" hidden>Install the app</button>
+      <a class="btn" href="https://github.com/kskabamba06-blip/flag-wars-empire/releases/latest">Download for Windows</a>
+    </div>
+    <p class="small">No account needed. The first start downloads 46 MB, so use Wi-Fi.</p>
+  </header>
+  <main>
+    <h2>Choose your year</h2>
+    <ul class="years">
+      <li><b>1683</b>The Ottoman Empire</li><li><b>1812</b>Napoleon's wars</li><li><b>1914</b>World War 1</li><li><b>1939</b>World War 2 begins</li>
+      <li><b>1941</b>World War 2 at its height</li><li><b>1945</b>After World War 2</li><li><b>1962</b>The Cold War</li>
+    </ul>
+    <p class="small">The old borders are close to the real ones, but not exact.</p>
+    <figure><img src="war.jpg" width="1101" height="509" alt="Germany at war with Poland and France on a map where every country is filled with its flag"></figure>
+    <h2>Three ways to play</h2>
+    <div class="cols">
+      <div><h3>You Against the Bots</h3><p>Build banks and army bases, keep your people happy, make allies and fight wars. Easy, Normal or Hard.</p></div>
+      <div><h3>World Map Editor</h3><p>Change borders, flags and names, then watch a live war between any countries.</p></div>
+      <div><h3>Quick War Game</h3><p>Lead one country of today, turn by turn, until you rule half the world.</p></div>
+    </div>
+    <h2>Controls</h2>
+    <div class="cols">
+      <div><h3>Phone or tablet</h3><p>Turn it sideways. Tap to choose, drag to move the map, and use two fingers to zoom.</p></div>
+      <div><h3>Computer</h3><p>Click to choose, drag to move the map, and scroll to zoom.</p></div>
+    </div>
+  </main>
+  <footer class="small">Your game is saved only in this browser. Earth picture: NASA Earth Observatory. Map data: Natural Earth. Flags: Flagpedia. <a href="https://github.com/kskabamba06-blip/flag-wars-empire">Code on GitHub</a></footer>
+</div>
+<div id="game">
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="turn">Turn your phone sideways to play</div>
+  <div id="loading"><strong>Flag Wars: Empire</strong><div id="track"><div id="bar"></div></div><p id="note" role="status">Downloading the game</p></div>
+</div>
 <script>
-  const canvas = document.getElementById('unity-canvas');
+  const $ = id => document.getElementById(id), DIR = 'game-1.1/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 9987073]], "framework": [["framework.js.unityweb", 88362]], "code": [["code.wasm.unityweb", 12703152]]};
+  const canvas = $('unity-canvas'), note = $('note');
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // the right button drags the map
-  createUnityInstance(canvas, {
-    dataUrl: 'Build/web.data.unityweb',
-    frameworkUrl: 'Build/web.framework.js.unityweb',
-    codeUrl: 'Build/web.wasm.unityweb',
-    streamingAssetsUrl: 'StreamingAssets',
-    companyName: 'Flag Wars Empire',
-    productName: 'Flag Wars Empire',
-    productVersion: '1.1.0',
-    autoSyncPersistentDataPath: true,
-    devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
-  }, p => { document.getElementById('bar').style.width = (100 * p) + '%'; })
-    .then(() => document.getElementById('loading').remove())
-    .catch(() => { document.getElementById('note').textContent = 'The game could not start on this device. Try it on a computer.'; });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+  let offer;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; $('install').hidden = false; });
+  $('install').onclick = async () => { offer.prompt(); await offer.userChoice; $('install').hidden = true; };
+
+  const total = Object.values(FILES).flat().reduce((a, f) => a + f[1], 0);
+  let done = 0;
+  async function get(list) { // the big file comes in parts, joined here
+    const pieces = [];
+    for (const [name] of list) {
+      const answer = await fetch(DIR + name);
+      if (!answer.ok) throw new Error(name + ' ' + answer.status);
+      const reader = answer.body.getReader();
+      for (;;) {
+        const { done: end, value } = await reader.read();
+        if (end) break;
+        pieces.push(value); done += value.length;
+        $('bar').style.width = Math.min(90, 90 * done / total) + '%';
+        note.textContent = 'Downloading the game: ' + Math.min(100, Math.round(100 * done / total)) + '%';
+      }
+    }
+    return pieces;
+  }
+  const link = (pieces, type) => URL.createObjectURL(new Blob(pieces, { type }));
+
+  let started = false;
+  async function play() {
+    if (started) return;
+    started = true;
+    document.body.classList.add('playing');
+    try {
+      if (matchMedia('(pointer: coarse)').matches) {
+        try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch (e) {} // not on every phone
+      }
+      const loader = new Promise((ok, no) => { const s = document.createElement('script'); s.src = DIR + 'loader.js'; s.onload = ok; s.onerror = no; document.body.append(s); });
+      const [data, framework, code] = await Promise.all([get(FILES.data), get(FILES.framework), get(FILES.code), loader]);
+      note.textContent = 'Starting';
+      await createUnityInstance(canvas, {
+        dataUrl: link(data), frameworkUrl: link(framework, 'text/javascript'), codeUrl: link(code), streamingAssetsUrl: 'StreamingAssets',
+        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '1.1.0',
+        autoSyncPersistentDataPath: true, cacheControl: () => 'no-store', devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      }, p => { $('bar').style.width = 90 + 10 * p + '%'; });
+      $('loading').remove();
+    } catch (e) {
+      console.error(e);
+      note.textContent = done < total ? 'The download stopped. Check your internet and open the page again.' : 'The game could not start on this device. Try it on a computer.';
+    }
+  }
+  $('play').onclick = play;
 </script>
 </body>
 </html>
