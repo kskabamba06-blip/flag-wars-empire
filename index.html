@@ -80,11 +80,10 @@
     </ul>
     <p class="small">The old borders are close to the real ones, but not exact.</p>
     <figure><img src="war.jpg" width="1101" height="509" alt="Germany at war with Poland and France on a map where every country is filled with its flag"></figure>
-    <h2>Three ways to play</h2>
+    <h2>Two ways to play</h2>
     <div class="cols">
       <div><h3>You Against the Bots</h3><p>Build banks and army bases, keep your people happy, make allies and fight wars. Easy, Normal or Hard.</p></div>
       <div><h3>World Map Editor</h3><p>Change borders, flags and names, then watch a live war between any countries.</p></div>
-      <div><h3>Quick War Game</h3><p>Lead one country of today, turn by turn, until you rule half the world.</p></div>
     </div>
     <h2>Controls</h2>
     <div class="cols">
@@ -100,7 +99,7 @@
   <div id="loading"><strong>Flag Wars: Empire</strong><div id="track"><div id="bar"></div></div><p id="note" role="status">Downloading the game</p></div>
 </div>
 <script>
-  const $ = id => document.getElementById(id), DIR = 'game-1.2/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 12000000], ["data-4.bin", 2026006]], "framework": [["framework.js.unityweb", 88362]], "code": [["code.wasm.unityweb", 12734711]]};
+  const $ = id => document.getElementById(id), DIR = 'game-1.3/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 12000000], ["data-4.bin", 2016479]], "framework": [["framework.js.unityweb", 88347]], "code": [["code.wasm.unityweb", 12720852]]};
   const canvas = $('unity-canvas'), note = $('note');
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // the right button drags the map
   const keeper = new Promise(ok => { // the helper that keeps the game on this device; never wait long for it
@@ -172,7 +171,7 @@
       note.textContent = 'Starting';
       await createUnityInstance(canvas, {
         dataUrl: link(data), frameworkUrl: link(framework, 'text/javascript'), codeUrl: link(code), streamingAssetsUrl: 'StreamingAssets',
-        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '1.2.0',
+        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '1.3.0',
         autoSyncPersistentDataPath: true, cacheControl: () => 'no-store', devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       }, p => { $('bar').style.width = 90 + 10 * p + '%'; });
       $('loading').remove();
