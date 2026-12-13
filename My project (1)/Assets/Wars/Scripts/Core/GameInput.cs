@@ -199,45 +199,6 @@ namespace Wars
             }
         }
 
-        public static bool ShiftHeld
-        {
-            get
-            {
-#if ENABLE_INPUT_SYSTEM
-                var k = Keyboard.current;
-                return k != null && (k.leftShiftKey.isPressed || k.rightShiftKey.isPressed);
-#else
-                return Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-#endif
-            }
-        }
-
-        public static bool CtrlHeld
-        {
-            get
-            {
-#if ENABLE_INPUT_SYSTEM
-                var k = Keyboard.current;
-                return k != null && (k.leftCtrlKey.isPressed || k.rightCtrlKey.isPressed);
-#else
-                return Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
-#endif
-            }
-        }
-
-        public static bool EndTurnPressed
-        {
-            get
-            {
-#if ENABLE_INPUT_SYSTEM
-                var k = Keyboard.current;
-                return k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame);
-#else
-                return Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
-#endif
-            }
-        }
-
         public static bool CancelPressed
         {
             get

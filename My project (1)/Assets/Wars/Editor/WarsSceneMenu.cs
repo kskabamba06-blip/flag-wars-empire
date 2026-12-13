@@ -30,8 +30,6 @@ namespace Wars.EditorTools
             // Added now rather than only at Play, so their settings show in the Inspector and save with the scene.
             bool added = false;
             if (Object.FindAnyObjectByType<WorldMapBuilder>() == null) { Undo.AddComponent<WorldMapBuilder>(go); added = true; }
-            if (Object.FindAnyObjectByType<WarGame>() == null) { Undo.AddComponent<WarGame>(go); added = true; }
-            if (Object.FindAnyObjectByType<WarHud>() == null) { Undo.AddComponent<WarHud>(go); added = true; }
             Undo.CollapseUndoOperations(undoGroup);
 
             Selection.activeGameObject = go;
@@ -43,7 +41,7 @@ namespace Wars.EditorTools
             else if (alreadySetUp && !added)
                 message = "This scene is already set up. Press Play.";
             else
-                message = "Done! Save the scene (Ctrl+S) and press Play.\n\nThe game's rules are on the \"War Game\" object in the Inspector.";
+                message = "Done! Save the scene (Ctrl+S) and press Play.";
             EditorUtility.DisplayDialog("Wars", message, "OK");
         }
     }

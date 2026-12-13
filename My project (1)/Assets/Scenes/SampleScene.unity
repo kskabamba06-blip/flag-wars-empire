@@ -371,8 +371,6 @@ GameObject:
   - component: {fileID: 1415880298}
   - component: {fileID: 1415880297}
   - component: {fileID: 1415880296}
-  - component: {fileID: 1415880295}
-  - component: {fileID: 1415880294}
   m_Layer: 0
   m_Name: War Game
   m_TagString: Untagged
@@ -380,42 +378,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1415880294
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1415880293}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c4ba3270ef8f9ad42972afdca976e85d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Wars.WarHud
-  minLabelPixels: 22
---- !u!114 &1415880295
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1415880293}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f3b3c41d5a019324d94e1bccc94b69b8, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Wars.WarGame
-  settings:
-    DominationShare: 0.5
-    CapitalSurrender: 1
-    RandomSeed: 0
-    AiCautionMin: 1.1
-    AiCautionMax: 1.5
-    AiGarrison: 0.15
-    AiCapitalGuard: 1
-    AiFocusOnPlayer: 0
-  aiTurnSeconds: 1.5
-  playerColor: {r: 0.15, g: 0.55, b: 1, a: 1}
 --- !u!114 &1415880296
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -432,10 +394,7 @@ MonoBehaviour:
   mapFileOverride: {fileID: 0}
   mapMaterial: {fileID: 0}
   borderColor: {r: 0.08, g: 0.08, b: 0.1, a: 1}
-  seaLaneColor: {r: 1, g: 1, b: 1, a: 0.35}
   borderWidth: 0.1
-  landBorderDistance: 0.05
-  seaLaneDistance: 3
 --- !u!114 &1415880297
 MonoBehaviour:
   m_ObjectHideFlags: 0

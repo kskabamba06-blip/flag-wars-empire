@@ -4,8 +4,8 @@ using UnityEngine;
 namespace Wars
 {
     /// <summary>
-    /// Loads the country borders from Resources/Maps/countries.json (GeoJSON), builds a CountryView
-    /// for each country, and works out which countries border each other.
+    /// Loads the country borders from Resources/Maps/countries.json (GeoJSON), and builds a CountryView
+    /// for each country: the coloured world behind the start screen.
     /// One world unit = one degree (x = longitude, y = latitude).
     /// </summary>
     [DefaultExecutionOrder(-50)]
@@ -22,17 +22,11 @@ namespace Wars
         [SerializeField] private Color borderColor = new Color(0.08f, 0.08f, 0.1f, 1f);
         [SerializeField] private float borderWidth = 0.1f;
 
-        [Header("Neighbours")]
-        [Tooltip("Countries whose borders come this close (degrees) share a land border.")]
-        [SerializeField] private float landBorderDistance = 0.05f;
-        [Tooltip("Countries this close across the sea (degrees) can attack each other over the sea.")]
-        [SerializeField] private float seaLaneDistance = 3f;
-
-        public readonly List<Country> Countries = new List<Country>();
+        private readonly List<CountryView> countries = new List<CountryView>();
         public string Error { get; private set; }
         public Rect WorldBounds { get; private set; } = new Rect(-180f, -60f, 360f, 145f);
 
-        /// <summary>Every country's outlines, in the same order as Countries.</summary>
+        /// <summary>Every country's outlines.</summary>
         public readonly List<List<Vector2[]>> Rings = new List<List<Vector2[]>>();
 
         private Material sharedMaterial;
@@ -78,40 +72,35 @@ namespace Wars
 
             var landShader = Shader.Find("Wars/MapWar");
             var fillMaterial = landShader != null ? new Material(landShader) { name = "WarsLandMaterial" } : sharedMaterial;
+            float hue = Random.value;
             float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
 
             for (int i = 0; i < shapes.Count; i++)
             {
                 var shape = shapes[i];
-                var country = Country.FromShape(shape, i);
-                minX = Mathf.Min(minX, country.Bounds.xMin); maxX = Mathf.Max(maxX, country.Bounds.xMax);
-                minY = Mathf.Min(minY, country.Bounds.yMin); maxY = Mathf.Max(maxY, country.Bounds.yMax);
+                foreach (var ring in shape.Polygons)
+                    foreach (var p in ring)
+                    {
+                        minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
+                        minY = Mathf.Min(minY, p.y); maxY = Mathf.Max(maxY, p.y);
+                    }
 
                 var go = new GameObject(shape.Name);
                 go.transform.SetParent(root, false);
-                go.AddComponent<CountryView>().Build(country, shape, sharedMaterial, fillMaterial, borderWidth, borderColor);
+                var view = go.AddComponent<CountryView>();
+                view.Build(shape, sharedMaterial, fillMaterial, borderWidth, borderColor);
+                hue = (hue + 0.618034f) % 1f; // neighbours in the list get very different colours
+                view.SetFill(Color.HSVToRGB(hue, Random.Range(0.28f, 0.48f), Random.Range(0.82f, 0.97f)));
 
                 Rings.Add(shape.AllRings());
-                Countries.Add(country);
+                countries.Add(view);
             }
             WorldBounds = Rect.MinMaxRect(minX, minY, maxX, maxY);
 
-            var links = MapGraph.FindLinks(Rings, landBorderDistance, seaLaneDistance);
-            MapGraph.Connect(Countries, links);
-
-            Debug.Log($"[Wars] Built world map: {Countries.Count} countries, {links.Count} borders and sea crossings.");
+            Debug.Log($"[Wars] Built world map: {countries.Count} countries.");
         }
 
-        /// <summary>The country under a world position, or null for sea.</summary>
-        public Country CountryAt(Vector2 worldPos)
-        {
-            var hit = Physics2D.OverlapPoint(worldPos);
-            if (hit == null) return null;
-            var view = hit.GetComponent<CountryView>();
-            return view != null ? view.Country : null;
-        }
-
-        /// <summary>Hides the war map while the map editor is open.</summary>
+        /// <summary>Hides this map while you play or edit.</summary>
         public void SetVisible(bool visible)
         {
             if (countryRoot != null) countryRoot.gameObject.SetActive(visible);
@@ -119,7 +108,7 @@ namespace Wars
 
         public void SetBorderWidth(float width)
         {
-            foreach (var c in Countries) c.View.SetBorderWidth(width);
+            foreach (var c in countries) c.SetBorderWidth(width);
         }
 
         private static Material CreateDefaultMaterial()

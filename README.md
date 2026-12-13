@@ -6,11 +6,10 @@
 
 ![Fighting a war](pictures/war.jpg)
 
-A single-player world map war game with three ways to play:
+A single-player world map war game with two ways to play:
 
 - **You Against the Bots**: go back to a historic year (1683, 1812, 1914, 1939, 1941, 1945 or 1962), lead any country, earn money, build, make allies and fight live wars.
 - **World Map Editor**: change the real world, or an old one, and watch live wars between any countries.
-- **Quick War Game**: lead one country of today, turn by turn, until you rule half the world.
 
 You hear bombs, guns, cannons, rockets and ships in every war you look at, with war music while you fight and calm music in peace. Two buttons at the bottom left turn the sounds and the music off.
 
@@ -37,13 +36,11 @@ The Windows game doesn't update by itself. When there is a newer version, its st
 3. In the top menu, click **Wars > Set Up World Map Scene**. This adds a "War Game" object to the scene.
 4. Press **Ctrl+S** to save the scene, then press **Play**.
 
-To set it up by hand instead: create an empty GameObject and add the **War Game Setup** component. It adds the map, the rules, the HUD and the map camera when you press Play.
+To set it up by hand instead: create an empty GameObject and add the **War Game Setup** component. It adds the map, the start screen, the sounds and the map camera when you press Play.
 
 ## The map file
 
-Country borders come from Natural Earth's `ne_110m_admin_0_countries.geojson` (public domain, naturalearthdata.com), saved as `Assets/Resources/Maps/countries.json`. The game uses 175 countries: Antarctica and the French Southern and Antarctic Lands are left out. Any GeoJSON file of country polygons will work. If the file is missing, the game shows a message telling you where to put it.
-
-Countries that touch share a land border. Countries close to each other across the water (such as the UK and France, or Spain and Morocco) can attack each other over the sea. No line is drawn for this; pick your country and the enemies you can reach turn red.
+Country borders come from Natural Earth's `ne_110m_admin_0_countries.geojson` (public domain, naturalearthdata.com), saved as `Assets/Resources/Maps/countries.json`. The map behind the start screen uses 175 countries: Antarctica and the French Southern and Antarctic Lands are left out. Any GeoJSON file of country polygons will work. If the file is missing, the game shows a message telling you where to put it.
 
 ## You Against the Bots
 
@@ -70,7 +67,7 @@ When you press Play, choose **World Map Editor**. The **Year** button changes th
 - give it a flag: a striped one you design, a picture of your own, or any real country flag
 - take land from other countries, join another country, cut land in two, start a new country, or place the capital
 
-Every country is filled with its flag, with a big slanted name. The white bar at the bottom has Menu, Undo, Redo, Select, Take land, Paint, Settings, Maps and Help. Click a country for its card: the pencil edits it, the flag changes its flag, the lightning starts a war. Edits you didn't save are kept as "Autosave" when you leave. The editor does not change the war game's map.
+Every country is filled with its flag, with a big slanted name. The white bar at the bottom has Menu, Undo, Redo, Select, Take land, Paint, Settings, Maps and Help. Click a country for its card: the pencil edits it, the flag changes its flag, the lightning starts a war. Edits you didn't save are kept as "Autosave" when you leave.
 
 ### Live wars
 
@@ -95,60 +92,13 @@ The editor's land is 241 countries and territories in 4,594 provinces. "Take lan
 
 The game also works without the photo: it paints its own Earth when it starts.
 
-## How to play the quick war game
-
-1. Click a country, then click **Lead ... to war**. That country is your capital.
-2. On your turn, click one of your countries to select it. Its neighbours light up: enemies turn red, your own turn lighter.
-3. Click a red neighbour to attack with every troop but one. **Ctrl + click** attacks with half your troops. Hover over a target to see your chance to win.
-4. **Shift + click** one of your own neighbours to move troops there.
-5. Each country can act once per turn. Press **End turn** (or Enter) and every computer nation takes its turn.
-6. **Auto turn** lets your generals play the turn for you: they attack where the odds are good, keep your capital guarded and move spare troops to the front.
-
-Controls: right-mouse drag or WASD moves the map, the scroll wheel zooms, Esc deselects.
-
-### How you win or lose
-
-- Own half the world's countries (88 of 175) to win. If a computer nation gets there first, you lose.
-- Your capital has a gold troop label. If it falls, your whole nation surrenders and you lose, so don't leave it with one troop: every nation moves after you. For your first 3 turns no computer nation attacks you (**Peace Turns** in the settings).
-- Capture a rival's capital (also gold, once that nation owns 2 or more countries) and all its countries surrender to you, with half their troops.
-
-## Rules
-
-- Each country starts with 2 troops plus 2 for every troop it raises per turn.
-- Each country raises troops every turn: bigger populations raise more, and trillion-dollar economies get +1, for 1 to 6 troops a turn. Every capital raises 1 more.
-- Battles: both sides roll luck between 75% and 125%. Defenders get +20%, and attacks along a sea lane get -15%. The loser is wiped out (a defender keeps at least 1), and the winner loses troops depending on how close the fight was.
-- Computer nations attack when the odds beat their own caution level, keep some troops home, guard their capital once they own more than one country, go for enemy capitals, finish off weak nations and march spare troops to the front.
-
-## Settings
-
-Select **War Game** in the Hierarchy to change the rules in the Inspector: the share of the world needed to win, capital surrender on or off, a fixed random seed, how brave and careful the computer nations are, how long their turns take to play out, and your colour. Changes take effect when a game starts (press Play, or **Play again** after a game).
-
-## Balance
-
-The default settings were picked by simulating whole wars on the real map, with every nation played by the computer (30 wars per setting):
-
-| Setting | Wars that ended | Turns to a winner (median, range) |
-| --- | --- | --- |
-| Defaults (half the world, capital surrender) | 30 of 30 | 36 (10 to 91) |
-| Without capital surrender | 30 of 30 | 74 (38 to 146) |
-| Win at 60% | 30 of 30 | 50 (15 to 126) |
-
-Pressing Auto turn every turn usually finishes in the top ten but almost never wins (1 win in 50 test games), so you need to play better than your generals to rule the world.
-
 ## Where things are
 
 | File | What it does |
 | --- | --- |
-| `Scripts/Map/WorldMapBuilder.cs` | Loads the war map and builds country shapes |
-| `Scripts/Map/MapGraph.cs` | Finds land borders and sea lanes between countries |
-| `Scripts/Map/CountryView.cs` | Draws one country (fill, border, click area) |
+| `Scripts/Map/WorldMapBuilder.cs` | Builds the world behind the start screen |
+| `Scripts/Map/CountryView.cs` | Draws one country of it (fill, border) |
 | `Scripts/Map/GeoJsonLoader.cs`, `MiniJson.cs`, `Triangulator.cs` | Read the map file and turn outlines (with holes, like Lesotho inside South Africa) into meshes |
-| `Scripts/Game/WarState.cs` | The rules: turns, attacks, moves, capitals, winning and losing |
-| `Scripts/Game/WarSettings.cs` | The settings shown in the Inspector |
-| `Scripts/Game/WarGame.cs` | Runs the game in the scene: clicks, turn order, map colours |
-| `Scripts/Game/BattleResolver.cs` | Battle maths |
-| `Scripts/Game/AIController.cs` | What the computer nations (and Auto turn) do |
-| `Scripts/Game/Country.cs` | Country and Nation data |
 | `Scripts/Map/EarthBackdrop.cs` | The realistic sea, ground picture and space |
 | `Scripts/UI/Icons.cs` | Draws the button icons |
 | `Scripts/Map/FlagLibrary.cs` | Finds or draws flag pictures |
@@ -167,7 +117,6 @@ Pressing Auto turn every turn usually finishes in the top ten but almost never w
 | `Scripts/History/FlagPainter.cs` | Paints old flags from a line of text |
 | `Resources/Shaders/WarsMapGrid.shader` | Draws flags, borders and land |
 | `Scripts/UI/MainMenu.cs`, `Ui.cs` | Start screen, and shared styles |
-| `Scripts/UI/WarHud.cs` | On-screen interface |
 | `Scripts/UI/WarSound.cs` | Plays the sounds and the music, and draws the two buttons for them |
 | `Scripts/Core/MapCamera.cs` | Pan and zoom |
 | `Scripts/Core/GameInput.cs` | Keyboard and mouse input |

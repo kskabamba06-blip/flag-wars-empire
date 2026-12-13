@@ -74,15 +74,6 @@ namespace Wars
             me.nextBugle = Time.unscaledTime + 20f; // not again when you only looked at the menu
         }
 
-        /// <summary>One attack in the quick war game.</summary>
-        public static void Attack(bool won)
-        {
-            if (me == null) return;
-            me.Play("cannon" + Random.Range(1, 4), 0.6f, -0.2f, Random.Range(0.92f, 1.08f));
-            me.Play("gun" + Random.Range(1, 5), 0.35f, 0.25f, Random.Range(0.92f, 1.08f));
-            me.Play((won ? "bigboom" : "boom") + Random.Range(1, 3), 0.7f, 0.1f, Random.Range(0.92f, 1.08f), 0.35f);
-        }
-
         /// <summary>Plays what happens in a war that is being drawn. Near the middle of the screen and from close by it is louder.</summary>
         public static void Hear(LiveWar war, MapLabels labels, Camera cam)
         {

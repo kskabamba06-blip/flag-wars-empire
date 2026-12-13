@@ -4,13 +4,11 @@ using UnityEngine;
 namespace Wars
 {
     /// <summary>
-    /// Draws one country: a filled mesh (colour = owner), border lines, and a collider for mouse clicks.
+    /// Draws one country: a filled mesh and border lines.
     /// Made by WorldMapBuilder at runtime.
     /// </summary>
     public class CountryView : MonoBehaviour
     {
-        public Country Country { get; private set; }
-
         private Mesh mesh;
         private Color32[] colors;
         private Color currentFill = Color.clear;
@@ -28,12 +26,8 @@ namespace Wars
             return linearColorSpace.Value ? color.linear : color;
         }
 
-        public void Build(Country country, CountryShape shape, Material material, Material fillMaterial, float borderWidth, Color borderColor)
+        public void Build(CountryShape shape, Material material, Material fillMaterial, float borderWidth, Color borderColor)
         {
-            Country = country;
-            country.View = this;
-            name = country.Name;
-
             // Fill mesh: all pieces of this country in one mesh (holes left open).
             var vertices = new List<Vector3>();
             var triangles = new List<int>();
@@ -46,11 +40,10 @@ namespace Wars
                 foreach (int t in pieceTriangles) triangles.Add(offset + t);
             }
 
-            // Every outline: outer rings and holes. The collider treats inner rings as holes,
-            // so clicking Lesotho picks Lesotho, not South Africa around it.
+            // Every outline: outer rings and holes.
             var polygons = shape.AllRings();
 
-            mesh = new Mesh { name = country.Name };
+            mesh = new Mesh { name = shape.Name };
             if (vertices.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(vertices);
             mesh.SetTriangles(triangles, 0);
@@ -64,11 +57,6 @@ namespace Wars
             meshRenderer.sortingOrder = 0;
             meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             meshRenderer.receiveShadows = false;
-
-            // Collider used to find the country under the mouse.
-            var collider = gameObject.AddComponent<PolygonCollider2D>();
-            collider.pathCount = polygons.Count;
-            for (int i = 0; i < polygons.Count; i++) collider.SetPath(i, polygons[i]);
 
             // Border outlines.
             Color lineColor = ToRenderColor(borderColor);
