@@ -94,6 +94,7 @@ namespace Wars
                 return;
             }
 
+            if (IsPlayersTurn || CurrentPhase == Phase.AITurn) WarSound.InWar();
             if (CurrentPhase != Phase.Won && CurrentPhase != Phase.Lost)
             {
                 if (cam == null) cam = Camera.main;
@@ -130,7 +131,7 @@ namespace Wars
                 {
                     // Click: attack with all troops but one. Ctrl + click: send only half.
                     int army = GameInput.CtrlHeld ? Mathf.Max(1, Selected.Troops / 2) : Selected.Troops - 1;
-                    State.Attack(Selected, clicked, army);
+                    WarSound.Attack(State.Attack(Selected, clicked, army));
                     UpdatePhaseFromOutcome();
                     return;
                 }
@@ -210,8 +211,8 @@ namespace Wars
         {
             switch (State.Outcome)
             {
-                case WarOutcome.PlayerWon: CurrentPhase = Phase.Won; break;
-                case WarOutcome.PlayerLost: CurrentPhase = Phase.Lost; break;
+                case WarOutcome.PlayerWon: CurrentPhase = Phase.Won; WarSound.Win(); break;
+                case WarOutcome.PlayerLost: CurrentPhase = Phase.Lost; WarSound.Lose(); break;
                 default: return false;
             }
             StopAllCoroutines();

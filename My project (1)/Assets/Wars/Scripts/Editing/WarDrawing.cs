@@ -9,6 +9,7 @@ namespace Wars
     {
         public static void Draw(LiveWar war, MapLabels labels, Camera cam, Color red, Color blue, bool numbers = true)
         {
+            WarSound.Hear(war, labels, cam);
             float perDegree = Screen.height / (2f * cam.orthographicSize) / Ui.Scale;
             float size = Mathf.Clamp(perDegree * 0.55f, 9f, 20f);
             if (numbers) DrawNumbers(war, labels, cam, red, blue, perDegree, size); // first, so the armies are always on top

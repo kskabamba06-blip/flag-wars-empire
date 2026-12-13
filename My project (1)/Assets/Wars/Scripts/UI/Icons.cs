@@ -58,6 +58,11 @@ namespace Wars
                             || (Ring(p - new Vector2(0f, 0.2f), 0.2f, 0.08f) && !(p.x > 0f && p.y < 0.2f)) || (Ring(p + new Vector2(0f, 0.2f), 0.2f, 0.08f) && !(p.x < 0f && p.y > -0.2f)),
             ["people"] = p => Oval(p, 0f, 0.42f, 0.32f, 0.36f) || (Oval(p, 0f, -0.8f, 0.68f, 0.75f) && p.y > -0.8f),
             ["clock"] = p => Ring(p, 0.78f, 0.1f) || Line(p, 0f, 0f, 0f, 0.5f, 0.08f) || Line(p, 0f, 0f, 0.35f, -0.15f, 0.08f),
+            ["sound"] = p => Box(p + new Vector2(0.6f, 0f), 0.22f, 0.26f) || (p.x > -0.6f && p.x < 0.02f && Mathf.Abs(p.y) < 0.45f + p.x * 0.75f + 0.22f)
+                             || (p.x > 0.1f && Mathf.Abs(p.y) < p.x + 0.1f && (Ring(p, 0.42f, 0.08f) || Ring(p, 0.76f, 0.08f))),
+            ["music"] = p => Oval(p, -0.5f, -0.6f, 0.28f, 0.21f) || Oval(p, 0.42f, -0.42f, 0.28f, 0.21f) || Line(p, -0.29f, -0.6f, -0.29f, 0.55f, 0.08f) || Line(p, 0.63f, -0.42f, 0.63f, 0.73f, 0.08f)
+                             || (p.x > -0.36f && p.x < 0.71f && Mathf.Abs(p.y - 0.6f - p.x * 0.196f) < 0.17f),
+            ["off"] = p => Line(p, -0.75f, -0.75f, 0.75f, 0.75f, 0.11f),
             ["diamond"] = p => Mathf.Abs(p.x) / 0.6f + Mathf.Abs(p.y) < 0.95f,
             ["ship"] = p => (p.y < -0.1f && p.y > -0.6f && Mathf.Abs(p.x) < 1.05f + p.y * 0.55f - 0.1f) || (Mathf.Abs(p.x + 0.1f) < 0.35f && p.y >= -0.1f && p.y < 0.25f) || Line(p, 0f, 0.2f, 0f, 0.75f, 0.08f),
             ["dot"] = p => p.magnitude < 0.95f,

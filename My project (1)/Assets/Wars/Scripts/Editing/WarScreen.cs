@@ -177,6 +177,7 @@ namespace Wars
         public void Update()
         {
             if (war == null || !war.Started) return;
+            if (war.Winner < 0) WarSound.InWar();
             if (!paused && !askEnd && open == null) war.Play(Mathf.Min(Time.unscaledDeltaTime, 0.1f) * Speeds[speed]);
             for (; newsSeen < war.News.Count; newsSeen++) editor.Say(war.News[newsSeen]);
 

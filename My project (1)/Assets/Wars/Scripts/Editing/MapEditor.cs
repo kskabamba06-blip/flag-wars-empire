@@ -130,7 +130,7 @@ namespace Wars
             View.Refresh(Selected, ProvincePicked ? Region : null);
         }
 
-        public bool IsPointerOverUi(Vector2 screen) => hud != null && hud.IsOver(screen);
+        public bool IsPointerOverUi(Vector2 screen) => WarSound.Covers(screen) || (hud != null && hud.IsOver(screen));
 
         private void OnMapClicked()
         {

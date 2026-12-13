@@ -49,8 +49,8 @@ namespace Wars
     {
         /// <summary>"Seen" goes from 0 to 1: a troop that can't walk to its next place without crossing the enemy appears there instead.</summary>
         public class Unit { public Fighter Of; public Vector2 At, Goal; public float Rest, Seen; internal bool AtHome; }
-        public class Shot { public Fighter From; public Vector2 Start, End; public float T, Time; public bool Ship, March; internal int Target; }
-        public class Blast { public Vector2 At; public float Age; public bool Big; }
+        public class Shot { public Fighter From; public Vector2 Start, End; public float T, Time; public bool Ship, March; internal int Target; internal bool Heard; }
+        public class Blast { public Vector2 At; public float Age; public bool Big; internal bool Heard; }
 
         private static readonly (float attack, float defence, float losses, float missiles, float landings)[] Styles =
         {
@@ -71,6 +71,7 @@ namespace Wars
         /// <summary>The team that won: 0, 1, or -1 while the war goes on.</summary>
         public int Winner { get; private set; } = -1;
         public float Clock { get; private set; }
+        internal float HeardUntil; // the clock when WarSound last listened
         /// <summary>A country gives up when it has only this part of its land left.</summary>
         public float SurrenderAt = 0.03f;
         /// <summary>How far guns and missiles reach, in degrees.</summary>

@@ -48,7 +48,7 @@ namespace Wars
         private bool paused, pressedHere, dirty, changed;
         private int speed, newsSeen, landSeen;
         private float namesAt, loadAt = -1f;
-        private bool wasClose;
+        private bool wasClose, endHeard;
         private Era loadEra;
         private string error, message = "", saveError;
         private float messageUntil;
@@ -241,6 +241,9 @@ namespace Wars
         private void PlayOn()
         {
             Game.DropOldQuestions();
+            if (Game.Ending == null) { if (Game.AtWar(Game.Player)) WarSound.InWar(); }
+            else if (!endHeard) { if (Game.Won) WarSound.Win(); else WarSound.Lose(); }
+            endHeard = Game.Ending != null;
             if (!Waiting)
             {
                 Game.Play(Mathf.Min(Time.unscaledDeltaTime, 0.1f) * Speeds[speed]);
@@ -274,6 +277,7 @@ namespace Wars
 
         public bool IsPointerOverUi(Vector2 screen)
         {
+            if (WarSound.Covers(screen)) return true;
             var p = new Vector2(screen.x / Ui.Scale, (Screen.height - screen.y) / Ui.Scale);
             foreach (var r in panels)
                 if (r.Contains(p)) return true;

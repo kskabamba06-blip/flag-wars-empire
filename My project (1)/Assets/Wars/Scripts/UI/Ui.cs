@@ -103,6 +103,7 @@ namespace Wars
         {
             if (Event.current.type == EventType.Repaint) underButton.Draw(new Rect(r.x, r.y + 3f, r.width, r.height), false, false, false, false);
             bool pressed = GUI.Button(r, GUIContent.none, on ? ButtonOn : Button);
+            if (pressed) WarSound.Click();
             if (Event.current.type != EventType.Repaint) return pressed;
 
             float size = Mathf.Min(24f, r.height * 0.6f);
@@ -125,6 +126,7 @@ namespace Wars
         {
             bool over = GUI.enabled && r.Contains(Event.current.mousePosition);
             bool pressed = GUI.Button(r, GUIContent.none, GUIStyle.none);
+            if (pressed) WarSound.Click();
             if (Event.current.type != EventType.Repaint) return pressed;
             if (on) Round(r, new Color(0.84f, 0.875f, 1f));
             else if (over) Round(r, new Color(0f, 0f, 0f, 0.07f));

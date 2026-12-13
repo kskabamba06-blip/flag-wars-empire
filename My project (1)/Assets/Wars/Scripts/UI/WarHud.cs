@@ -32,6 +32,7 @@ namespace Wars
         /// <summary>True when the mouse is over a HUD panel, so map clicks and zoom ignore it.</summary>
         public bool IsPointerOverUi(Vector2 screenPos)
         {
+            if (WarSound.Covers(screenPos)) return true;
             var p = new Vector2(screenPos.x / scale, (Screen.height - screenPos.y) / scale);
             foreach (var r in panels)
                 if (r.Contains(p)) return true;

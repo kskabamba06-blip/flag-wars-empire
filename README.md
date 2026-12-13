@@ -12,6 +12,8 @@ A single-player world map war game with three ways to play:
 - **World Map Editor**: change the real world, or an old one, and watch live wars between any countries.
 - **Quick War Game**: lead one country of today, turn by turn, until you rule half the world.
 
+You hear bombs, guns, cannons, rockets and ships in every war you look at, with war music while you fight and calm music in peace. Two buttons at the bottom left turn the sounds and the music off.
+
 ## Play it
 
 1. Open the [download page](../../releases/latest) and click the `.zip` file under **Assets**.
@@ -79,7 +81,7 @@ Army sizes are worked out from each country's people and economy. They are game 
 
 The editor's land is 241 countries and territories in 4,594 provinces. "Take land" moves one province at a time.
 
-## Pictures and map data
+## Pictures, sounds and map data
 
 | File in `Assets/Resources` | From | Use |
 | --- | --- | --- |
@@ -87,6 +89,7 @@ The editor's land is 241 countries and territories in 4,594 provinces. "Take lan
 | `Flags/*.png` | flagcdn.com (Flagpedia) | Public domain |
 | `Maps/provinces.bytes` | Natural Earth 1:10m states and provinces, converted by `Tools/make_provinces.py` | Public domain |
 | `Maps/rivers.bytes` | Natural Earth 1:10m rivers and lake centerlines, converted by `Tools/make_rivers.py` | Public domain |
+| `Sounds/*.ogg` | Made for this game by `Tools/make_sounds.py` (all sounds and both songs) | Part of this game |
 
 The game also works without the photo: it paints its own Earth when it starts.
 
@@ -163,6 +166,7 @@ Pressing Auto turn every turn usually finishes in the top ten but almost never w
 | `Resources/Shaders/WarsMapGrid.shader` | Draws flags, borders and land |
 | `Scripts/UI/MainMenu.cs`, `Ui.cs` | Start screen, and shared styles |
 | `Scripts/UI/WarHud.cs` | On-screen interface |
+| `Scripts/UI/WarSound.cs` | Plays the sounds and the music, and draws the two buttons for them |
 | `Scripts/Core/MapCamera.cs` | Pan and zoom |
 | `Scripts/Core/GameInput.cs` | Keyboard and mouse input |
 | `Scripts/Core/WarGameSetup.cs` | Adds everything the game needs when you press Play |
@@ -174,4 +178,3 @@ Pressing Auto turn every turn usually finishes in the top ten but almost never w
 - Real-time battles when two armies meet
 - Unit types (infantry, tanks, ships, planes)
 - More years
-- Sounds and music
