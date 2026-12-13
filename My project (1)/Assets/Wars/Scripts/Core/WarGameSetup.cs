@@ -23,6 +23,7 @@ namespace Wars
             if (FindAnyObjectByType<WarGame>() == null) gameObject.AddComponent<WarGame>();
             if (FindAnyObjectByType<WarHud>() == null) gameObject.AddComponent<WarHud>();
             if (FindAnyObjectByType<WarSound>() == null) gameObject.AddComponent<WarSound>();
+            if (FindAnyObjectByType<NewVersion>() == null) gameObject.AddComponent<NewVersion>();
             if (FindAnyObjectByType<MainMenu>() == null) gameObject.AddComponent<MainMenu>();
         }
     }

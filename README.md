@@ -22,6 +22,8 @@ You hear bombs, guns, cannons, rockets and ships in every war you look at, with 
 
 Windows may say "Windows protected your PC", because this is a new game without a paid certificate. If you downloaded it from this page and want to run it, click **More info**, then **Run anyway**.
 
+The Windows game doesn't update by itself. When there is a newer version, its start screen shows a **New version** button that opens the website. To know that, the game reads one small file with the newest version number from the website when it starts. Your saved game stays when you use a newer version.
+
 ## For people who want to change the game
 
 - Unity project: `My project (1)` (Unity 6000.6.12f1, Universal 2D)
@@ -170,6 +172,7 @@ Pressing Auto turn every turn usually finishes in the top ten but almost never w
 | `Scripts/Core/MapCamera.cs` | Pan and zoom |
 | `Scripts/Core/GameInput.cs` | Keyboard and mouse input |
 | `Scripts/Core/WarGameSetup.cs` | Adds everything the game needs when you press Play |
+| `Scripts/Core/NewVersion.cs` | The Windows game asks the website if there is a newer version |
 | `Editor/WarsSceneMenu.cs` | The **Wars** menu in Unity |
 | `Assets/Resources/Shaders/WarsMapUnlit.shader` | Draws the map's colours |
 

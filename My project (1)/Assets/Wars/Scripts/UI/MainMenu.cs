@@ -34,7 +34,8 @@ namespace Wars
             float w = Ui.Width, h = Ui.Height;
             Ui.Fill(new Rect(0, 0, w, h), new Color(0.01f, 0.03f, 0.07f, 0.45f));
 
-            var r = Ui.Middle(660f, CanQuit ? 765f : 690f);
+            bool update = NewVersion.Number != null;
+            var r = Ui.Middle(660f, (CanQuit ? 765f : 690f) + (update ? 72f : 0f));
             GUI.Box(r, GUIContent.none, Ui.Panel);
             GUI.Label(new Rect(r.x, r.y + 8f, r.width, 90f), "FLAG WARS", Ui.Big);
             GUI.Label(new Rect(r.x, r.y + 98f, r.width, 36f), "E  M  P  I  R  E", Ui.Centre);
@@ -45,7 +46,8 @@ namespace Wars
                    "Change the real world, and watch live wars between any countries you choose.", Mode.Editor);
             Choice(new Rect(r.x + 40f, r.y + 500f, r.width - 80f, 150f), "swords", "Quick War Game",
                    "Lead one country and conquer half the world before a rival does.", Mode.War);
-            if (CanQuit && Ui.IconButton(new Rect(r.x + 230f, r.y + 682f, r.width - 460f, 52f), "close", "Quit")) Application.Quit();
+            if (update && Ui.IconButton(new Rect(r.x + 130f, r.y + 674f, r.width - 260f, 58f), "star", "New version " + NewVersion.Number + ": get it", true)) NewVersion.OpenSite();
+            if (CanQuit && Ui.IconButton(new Rect(r.x + 230f, r.yMax - 83f, r.width - 460f, 52f), "close", "Quit")) Application.Quit();
         }
 
         // Inside Unity and in a web page there is nothing to quit.
