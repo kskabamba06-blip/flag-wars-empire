@@ -70,7 +70,7 @@
       <button class="btn" id="install" hidden>Install the app</button>
       <a class="btn" href="https://github.com/kskabamba06-blip/flag-wars-empire/releases/latest">Download for Windows</a>
     </div>
-    <p class="small">No account needed. The first start downloads 46 MB, so use Wi-Fi.</p>
+    <p class="small" id="size">No account needed. The first start downloads about 50 MB, so use Wi-Fi. After that you can also play without internet.</p>
   </header>
   <main>
     <h2>Choose your year</h2>
@@ -100,10 +100,37 @@
   <div id="loading"><strong>Flag Wars: Empire</strong><div id="track"><div id="bar"></div></div><p id="note" role="status">Downloading the game</p></div>
 </div>
 <script>
-  const $ = id => document.getElementById(id), DIR = 'game-1.1/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 9987073]], "framework": [["framework.js.unityweb", 88362]], "code": [["code.wasm.unityweb", 12703152]]};
+  const $ = id => document.getElementById(id), DIR = 'game-1.2/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 12000000], ["data-4.bin", 2026006]], "framework": [["framework.js.unityweb", 88362]], "code": [["code.wasm.unityweb", 12734711]]};
   const canvas = $('unity-canvas'), note = $('note');
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // the right button drags the map
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  const keeper = new Promise(ok => { // the helper that keeps the game on this device; never wait long for it
+    setTimeout(ok, 4000);
+    if (!('serviceWorker' in navigator)) return ok();
+    if (navigator.serviceWorker.controller) ok();
+    navigator.serviceWorker.addEventListener('controllerchange', ok);
+    navigator.serviceWorker.register('sw.js').catch(ok);
+  });
+
+  // Is the whole game already here? Then it also starts without internet.
+  async function kept() {
+    if (!('caches' in window)) return false;
+    for (const name of ['loader.js', ...Object.values(FILES).flat().map(f => f[0])])
+      if (!await caches.match(DIR + name)) return false;
+    return true;
+  }
+  kept().then(yes => { if (yes) $('size').textContent = 'The game is saved on this device, so you can also play without internet.'; }).catch(() => {});
+
+  // No music from a page you are not looking at.
+  const players = [], Audio0 = window.AudioContext || window.webkitAudioContext;
+  if (Audio0) window.AudioContext = window.webkitAudioContext = class extends Audio0 {
+    constructor(...a) { super(...a); players.push(this); }
+    // The browser unpacks the two songs completely: more than 70 MB. Kept at 24 kHz it is half of that, so there is more room left on a phone.
+    decodeAudioData(data, ok, bad) {
+      if (data.byteLength < 4e5 || !window.OfflineAudioContext) return super.decodeAudioData(data, ok, bad);
+      return new OfflineAudioContext(2, 1, 24000).decodeAudioData(data, ok, bad);
+    }
+  };
+  document.addEventListener('visibilitychange', () => players.forEach(p => (document.hidden ? p.suspend() : p.resume()).catch(() => {})));
 
   let offer;
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; $('install').hidden = false; });
@@ -138,12 +165,14 @@
       if (matchMedia('(pointer: coarse)').matches) {
         try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch (e) {} // not on every phone
       }
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      await keeper;
       const loader = new Promise((ok, no) => { const s = document.createElement('script'); s.src = DIR + 'loader.js'; s.onload = ok; s.onerror = no; document.body.append(s); });
       const [data, framework, code] = await Promise.all([get(FILES.data), get(FILES.framework), get(FILES.code), loader]);
       note.textContent = 'Starting';
       await createUnityInstance(canvas, {
         dataUrl: link(data), frameworkUrl: link(framework, 'text/javascript'), codeUrl: link(code), streamingAssetsUrl: 'StreamingAssets',
-        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '1.1.0',
+        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '1.2.0',
         autoSyncPersistentDataPath: true, cacheControl: () => 'no-store', devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       }, p => { $('bar').style.width = 90 + 10 * p + '%'; });
       $('loading').remove();
