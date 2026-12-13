@@ -1,19 +1,21 @@
 // Keeps the game on the device, so the second visit starts fast and also works without internet.
-const GAME = 'flag-wars-game-1.2', PAGE = 'flag-wars-page';
+const NOW = 'game-1.2', GAME = 'flag-wars-' + NOW, PAGE = 'flag-wars-page', FOLDER = /\/(game-[\d.]+)\//;
 const START = ['./', 'manifest.webmanifest', 'war.jpg', 'icons/icon-192.png', 'StreamingAssets/UnityServicesProjectConfiguration.json'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(PAGE).then(c => c.addAll(START))); });
-self.addEventListener('activate', e => e.waitUntil((async () => {
+self.addEventListener('activate', e => e.waitUntil((async () => { // older games are not needed any more
   for (const k of await caches.keys()) if (k.startsWith('flag-wars-') && k !== GAME && k !== PAGE) await caches.delete(k);
+  const page = await caches.open(PAGE);
+  for (const r of await page.keys()) if (FOLDER.test(r.url) && !r.url.includes('/' + NOW + '/')) await page.delete(r);
   await self.clients.claim();
 })()));
 self.addEventListener('fetch', e => {
-  const url = new URL(e.request.url);
+  const url = new URL(e.request.url), game = url.pathname.match(FOLDER);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  if (url.pathname.includes('/game-1.2/')) e.respondWith((async () => { // these files never change
-    const cache = await caches.open(GAME), kept = await cache.match(e.request);
+  if (game) e.respondWith((async () => { // These files never change. Right after an update the previous sw.js may have kept them somewhere else, so look in every cache.
+    const kept = await caches.match(e.request);
     if (kept) return kept;
     const got = await fetch(e.request);
-    if (got.status === 200) e.waitUntil(cache.put(e.request, got.clone()).catch(() => {}));
+    if (got.status === 200) { const copy = got.clone(); e.waitUntil(caches.open('flag-wars-' + game[1]).then(c => c.put(e.request, copy)).catch(() => {})); }
     return got;
   })());
   else e.respondWith((async () => { // the page itself: newest first
