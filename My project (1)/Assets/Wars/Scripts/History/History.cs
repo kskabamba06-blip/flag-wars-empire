@@ -98,7 +98,7 @@ namespace Wars
 
         public static readonly List<Era> Eras = new List<Era> { Of1683(), Of1812(), Of1914(), Of1939(), Of1941(), Of1945(), Of1962() };
 
-        private static Dictionary<string, string> Names(string text)
+        internal static Dictionary<string, string> Names(string text)
         {
             var names = new Dictionary<string, string>();
             foreach (string pair in text.Split(';')) names[pair.Substring(0, 3)] = pair.Substring(4);
@@ -162,7 +162,7 @@ namespace Wars
             .Add("CAN", "First Nations", "draw:v 111111 F2C14E C8102E FFFFFF", 0.6, 0.3, 18, 32, "CAN=Ontario+Manitoba+Saskatchewan+Alberta+British_Columbia+Yukon+Northwest_Territories+Nunavut")
             .Add("HAW", "Hawaii", "draw:h FFD34D C8102E", 0.25, 0.1, 6, 34, "USA@-180,-5,-150,30 USA=Wake_Island");
 
-        private static Era Of1812() => new Era
+        internal static Era Of1812() => new Era
             {
                 Year = 1812, Month = 6, Title = "Napoleon's wars", PeopleShare = 0.125, MoneyPerMillion = 600, Range = 8f, OldNames = Names(OldLands),
                 About = "Napoleon rules half of Europe and marches on Russia. Britain rules the seas.",

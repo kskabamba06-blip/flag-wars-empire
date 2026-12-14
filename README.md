@@ -6,12 +6,13 @@
 
 ![Fighting a war](pictures/war.jpg)
 
-A single-player world map war game with two ways to play:
+A single-player world map war game with three ways to play:
 
 - **You Against the Bots**: go back to a historic year (1683, 1812, 1914, 1939, 1941, 1945 or 1962), lead any country, earn money, build, make allies and fight live wars.
+- **Face the Legends**: lead the biggest rival of Khalid ibn al-Walid, Genghis Khan, Alexander the Great or Napoleon, and try to survive. This is very hard!
 - **World Map Editor**: change the real world, or an old one, and watch live wars between any countries.
 
-You hear bombs, guns, cannons, rockets and ships in every war you look at, with war music while you fight and calm music in peace. Two buttons at the bottom left turn the sounds and the music off.
+You hear bombs, guns, cannons, rockets and ships in every war you look at (swords, arrows and catapults in the years before guns), with war music while you fight and calm music in peace. Two buttons at the bottom left turn the sounds and the music off.
 
 ## Play it
 
@@ -58,6 +59,22 @@ Wars that really happened start on time (unless you lead the country that starte
 The old borders are made from today's provinces, so they are close to the real ones but not exact. People, money and army sizes are rough numbers for the game. Very small places (a few islands, or very few people) never take part in politics.
 
 Everything about the years is written down in `Scripts/History/History.cs`: who owned which land, flags, armies, allies and wars. To add a year, copy one of them and change it.
+
+## Face the Legends
+
+| Legend | Year | You lead |
+| --- | --- | --- |
+| Khalid ibn al-Walid | 633 | Byzantine Rome or Sasanian Persia |
+| Genghis Khan | 1219 | The Khwarazmian Empire or the Jin Dynasty |
+| Alexander the Great | 334 BC | Achaemenid Persia or the Nanda Empire |
+| Napoleon | 1812 | Russia or Britain |
+
+1. Choose a legend, then one of the two rivals.
+2. The legend never stops and never makes peace. With the legend in command, the army fights as if it were much bigger, and friends of the legend march along.
+3. You win when you survive until the date at the top right, or when you take the place with the star on the map (Paris, for example) and hold it for 3 months. You lose when only a fifth of your land is left. For Russia only the land west of the Volga counts, and for Britain only the home islands.
+4. Time goes slowly, and there is no 2x or 4x. On the way, short messages tell what really happened. This mode has its own saved game, next to the one of You Against the Bots.
+
+The four worlds are in `Scripts/History/LegendWorlds.cs`, and the legends with their story and their strength are in `Scripts/History/Legend.cs`. To add a legend, copy one of them and change it.
 
 ## Map editor
 
@@ -112,7 +129,8 @@ The game also works without the photo: it paints its own Earth when it starts.
 | `Scripts/Editing/MapRivers.cs` | The blue rivers |
 | `Scripts/Editing/WarDrawing.cs` | Draws the troops, missiles and ships of a live war |
 | `Scripts/History/History.cs`, `Era.cs` | The historic years, and how their land is written down |
-| `Scripts/History/Campaign.cs` | The rules of You Against the Bots: money, buildings, people, allies, wars, and what bots do |
+| `Scripts/History/Legend.cs`, `LegendWorlds.cs` | The conquerors of Face the Legends, and their old worlds |
+| `Scripts/History/Campaign.cs` | The rules of You Against the Bots and Face the Legends: money, buildings, people, allies, wars, and what bots and legends do |
 | `Scripts/History/CampaignScreen.cs` | Its screens and buttons |
 | `Scripts/History/FlagPainter.cs` | Paints old flags from a line of text |
 | `Resources/Shaders/WarsMapGrid.shader` | Draws flags, borders and land |
@@ -129,4 +147,4 @@ The game also works without the photo: it paints its own Earth when it starts.
 
 - Real-time battles when two armies meet
 - Unit types (infantry, tanks, ships, planes)
-- More years
+- More legends (Cyrus, Hannibal, Caesar, Saladin, Timur ...) and more years

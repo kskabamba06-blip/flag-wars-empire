@@ -41,6 +41,9 @@ namespace Wars
             return texture;
         }
 
+        /// <summary>A black flag: its armies need a light edge, or nobody sees them on their own land.</summary>
+        public static bool IsBlack(string flag) => flag != null && (flag == "draw:h 111111" || flag.StartsWith("draw:h 111111;"));
+
         /// <summary>Every country flag in Resources/Flags, A to Z.</summary>
         public static List<string> Codes
         {

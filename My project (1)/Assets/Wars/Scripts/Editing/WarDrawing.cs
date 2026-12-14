@@ -20,23 +20,31 @@ namespace Wars
                 GUI.color = new Color(1f, 1f, 1f, u.Seen);
                 var flag = FlagLibrary.Get(u.Of.Nation.Flag);
                 var r = new Rect(p.x - size * 0.8f, p.y - size / 2f, size * 1.6f, size);
-                Ui.Fill(new Rect(r.x - 2f, r.y - 2f, r.width + 4f, r.height + 4f), new Color(0.03f, 0.03f, 0.04f, 0.9f));
+                Ui.Fill(new Rect(r.x - 2f, r.y - 2f, r.width + 4f, r.height + 4f), Edge(u.Of));
                 if (flag != null) GUI.DrawTexture(r, flag, ScaleMode.StretchToFill);
                 else Ui.Fill(r, u.Of.Nation.Color);
             }
             GUI.color = Color.white;
 
-            foreach (var s in war.Shots) DrawShot(labels, cam, s, perDegree, s.From.Side == 0 ? red : blue);
+            foreach (var s in war.Shots) DrawShot(labels, cam, s, perDegree, s.From.Side == 0 ? red : blue, war.Old);
             foreach (var b in war.Blasts)
             {
                 if (!labels.OnScreen(cam, b.At, out Vector2 p)) continue;
                 float t = b.Age / 1.6f, big = (b.Big ? 34f : 20f) * Mathf.Clamp(perDegree / 14f, 0.7f, 2f);
                 float smoke = big * (0.8f + t * 1.4f), fire = big * (1.5f - t);
+                if (war.Old) // only dust
+                {
+                    smoke *= 0.75f;
+                    Ui.Icon(new Rect(p.x - smoke, p.y - smoke - t * 8f, smoke * 2f, smoke * 2f), "glow", new Color(0.6f, 0.5f, 0.36f, 0.7f * (1f - t)));
+                    continue;
+                }
                 Ui.Icon(new Rect(p.x - smoke, p.y - smoke - t * 14f, smoke * 2f, smoke * 2f), "glow", new Color(0.12f, 0.11f, 0.1f, 0.75f * (1f - t)));
                 if (t < 0.6f) Ui.Icon(new Rect(p.x - fire, p.y - fire, fire * 2f, fire * 2f), "glow", new Color(1f, 0.55f, 0.15f, 1f - t / 0.6f));
                 if (t < 0.25f) Ui.Icon(new Rect(p.x - fire / 2f, p.y - fire / 2f, fire, fire), "glow", new Color(1f, 1f, 0.85f, 1f));
             }
         }
+
+        private static Color Edge(Fighter f) => FlagLibrary.IsBlack(f.Nation.Flag) ? new Color(0.86f, 0.86f, 0.84f, 0.95f) : new Color(0.03f, 0.03f, 0.04f, 0.9f);
 
         // How many troops each country has. The number stands near its biggest group of armies, a little behind the front, on its
         // own land and where it covers no army. It stays there until something comes in the way.
@@ -114,7 +122,7 @@ namespace Wars
             }
         }
 
-        private static void DrawShot(MapLabels labels, Camera cam, LiveWar.Shot s, float perDegree, Color team)
+        private static void DrawShot(MapLabels labels, Camera cam, LiveWar.Shot s, float perDegree, Color team, bool old)
         {
             if (!labels.OnScreen(cam, s.Start, out Vector2 a) || !labels.OnScreen(cam, s.End, out Vector2 b)) return;
             Color color = Color.Lerp(team, Color.white, 0.35f);
@@ -123,7 +131,7 @@ namespace Wars
                 for (int i = 0; i < 3; i++)
                 {
                     Vector2 p = Vector2.Lerp(a, b, Mathf.Clamp01(s.T * 1.2f - i * 0.1f));
-                    Ui.Fill(new Rect(p.x - 10f, p.y - 7f, 20f, 14f), new Color(0.03f, 0.03f, 0.04f, 0.9f));
+                    Ui.Fill(new Rect(p.x - 10f, p.y - 7f, 20f, 14f), Edge(s.From));
                     var flag = FlagLibrary.Get(s.From.Nation.Flag);
                     if (flag != null) GUI.DrawTexture(new Rect(p.x - 8f, p.y - 5f, 16f, 10f), flag, ScaleMode.StretchToFill);
                     else Ui.Fill(new Rect(p.x - 8f, p.y - 5f, 16f, 10f), s.From.Nation.Color);
@@ -143,6 +151,23 @@ namespace Wars
                 return;
             }
             Vector2 top = (a + b) / 2f + Vector2.down * (b - a).magnitude * 0.45f; // y goes down on the screen, so this is up
+            if (old) // a cloud of arrows
+            {
+                for (int i = 0; i < 9; i++)
+                {
+                    float t = s.T * 1.25f - i % 3 * 0.06f - i * 0.012f;
+                    if (t <= 0f || t >= 1f) continue;
+                    var aside = new Vector2((i * 5 % 9 - 4) * 3f, (i * 7 % 9 - 4) * 3f);
+                    Vector2 At(float u) => (1f - u) * (1f - u) * a + 2f * (1f - u) * u * top + u * u * b + aside;
+                    Vector2 tip = At(t), tail = At(Mathf.Max(0f, t - 0.03f)), line = (tip - tail).normalized * 11f;
+                    for (int k = 0; k < 6; k++)
+                    {
+                        Vector2 p = tip - line * (k / 5f);
+                        Ui.Fill(new Rect(p.x - 1.2f, p.y - 1.2f, 2.4f, 2.4f), k == 0 ? new Color(0.95f, 0.95f, 0.98f) : new Color(0.16f, 0.1f, 0.05f, 0.95f));
+                    }
+                }
+                return;
+            }
             const int dots = 26;
             for (int i = dots; i >= 0; i--)
             {

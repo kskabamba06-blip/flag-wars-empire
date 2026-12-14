@@ -19,7 +19,7 @@ namespace Wars
         private readonly AudioSource[] voices = new AudioSource[Voices];
         private readonly float[] voiceEnds = new float[Voices];
         private AudioSource calm, battle;
-        private bool sounds, music, atWar;
+        private bool sounds, music, atWar, swords;
         private float guns, nextGun, nextBlast, nextBugle = -1f;
         private int warFrame;
 
@@ -97,7 +97,8 @@ namespace Wars
                 b.Heard = true;
                 if (Time.unscaledTime < nextBlast || !Where(labels, cam, b.At, out float pan, out float loud)) continue;
                 nextBlast = Time.unscaledTime + 0.07f; // in a big war many fall at once: that would only be noise
-                Play(b.Big ? "bigboom" + Random.Range(1, 3) : "boom" + Random.Range(1, 5), loud * near * (b.Big ? 0.7f : 0.5f), pan, Random.Range(0.86f, 1.14f));
+                if (war.Old) Play("thud" + Random.Range(1, 4), loud * near * (b.Big ? 0.75f : 0.5f), pan, Random.Range(0.8f, 1.15f)); // a stone from a catapult
+                else Play(b.Big ? "bigboom" + Random.Range(1, 3) : "boom" + Random.Range(1, 5), loud * near * (b.Big ? 0.7f : 0.5f), pan, Random.Range(0.86f, 1.14f));
             }
             foreach (var s in war.Shots)
             {
@@ -105,6 +106,7 @@ namespace Wars
                 s.Heard = true;
                 if (s.T > 0.2f || !Where(labels, cam, s.Start, out float pan, out float loud)) continue;
                 if (s.Ship) Play("horn", loud * near * 0.4f, pan, Random.Range(0.85f, 1.1f));
+                else if (war.Old) { if (!s.March) Play("arrows" + Random.Range(1, 4), loud * near * 0.5f, pan, Random.Range(0.85f, 1.15f)); }
                 else if (!s.March) Play(Random.value < 0.6f ? "cannon" + Random.Range(1, 4) : "rocket" + Random.Range(1, 3), loud * near * 0.42f, pan, Random.Range(0.9f, 1.1f));
             }
 
@@ -113,6 +115,7 @@ namespace Wars
             foreach (var u in war.Units)
                 if (u.Seen > 0.5f && Where(labels, cam, u.At, out _, out _)) armies++;
             guns = Mathf.Max(guns, Mathf.Clamp01(armies / 24f) * near);
+            swords = war.Old;
         }
 
         private static bool Where(MapLabels labels, Camera cam, Vector2 lonLat, out float pan, out float loud)
@@ -149,10 +152,10 @@ namespace Wars
             float now = Time.unscaledTime;
             if (atWar && Time.frameCount > warFrame + 5) atWar = false; // frames, so that it also works on a slow phone
 
-            // The rattle of guns: the more armies you see, the more of it.
+            // The rattle of guns, or the clash of swords: the more armies you see, the more of it.
             if (guns > 0.03f && now > nextGun)
             {
-                string kind = Random.value < 0.45f ? "gun" + Random.Range(1, 5) : "rifle" + Random.Range(1, 5);
+                string kind = swords ? "sword" + Random.Range(1, 7) : Random.value < 0.45f ? "gun" + Random.Range(1, 5) : "rifle" + Random.Range(1, 5);
                 Play(kind, Random.Range(0.1f, 0.3f) * Mathf.Sqrt(guns), Random.Range(-0.8f, 0.8f), Random.Range(0.85f, 1.12f));
                 nextGun = now + Random.Range(0.06f, 0.5f) / Mathf.Lerp(0.5f, 1.6f, guns);
             }

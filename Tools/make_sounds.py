@@ -191,3 +191,32 @@ def call(text,bpm,harm=(),tail=1.6,drums=True):
 save("war",call("D4:.5 D4:.25 D4:.25 A4:1 D4:.5 D4:.25 D4:.25 Bb4:1 A4:2",132,("D3:.5 D3:.25 D3:.25 D3:1 D3:.5 D3:.25 D3:.25 G3:1 D3:2",)),.85)
 save("win",call("F4:.5 F4:.25 F4:.25 Bb4:1 A4:.5 Bb4:.5 C5:1 D5:3",126,("D4:.5 D4:.25 D4:.25 F4:1 F4:.5 F4:.5 A4:1 Bb4:3","Bb2:1 Bb2:1 F3:1 F3:1 Bb3:3"),2),.85)
 save("lose",call("A4:1.5 G4:.5 F4:2 E4:1.5 D4:.5 D4:3",76,("F3:2 D3:2 A2:2 D3:3",),2),.75)
+
+# ---------- Before guns: swords, arrows and stones ----------
+def sword(f,s=.55,scrape=.5):                           # two blades: many high tones that don't fit together
+    t=t_(s); y=np.zeros(len(t))
+    for k,(m,d) in enumerate([(1,9),(1.47,11),(2.09,14),(2.56,17),(3.39,22),(4.08,28),(5.2,36)]):
+        for w in (0.997,1.004): y+=np.sin(2*np.pi*f*m*w*R.uniform(.985,1.015)*t+k)*np.exp(-t*d)/(1+.35*k)
+    hit=band(noise(s),1800,9000)*np.exp(-t*85); y=y/np.abs(y).max()+.9*hit/np.abs(hit).max()
+    sc=band(noise(s),2500,8000)*np.exp(-((t-.07)/.05)**2); y+=scrape*.5*sc/np.abs(sc).max(); y[:15]*=np.linspace(0,1,15)
+    w=conv(y,room(.5,300,5000,int(f)))[:len(t)]; return fade(np.tanh(y)+.3*w/np.abs(w).max(),.15)
+for i,(f,sc) in enumerate([(900,.4),(1150,.2),(760,.7),(1320,.3),(1010,.8)]): save(f"sword{i+1}",sword(f,.55,sc))
+y=np.zeros(int(1.1*SR))
+for at,f in [(0,980),(.21,1240),(.47,850)]: add(y,sword(f,.55,.5),at,R.uniform(.75,1))
+save("sword6",y)
+def arrows(n,s=1.15):                                   # many arrows fly past, then they land
+    y=np.zeros(int(s*SR))
+    for _ in range(n):
+        d=R.uniform(.22,.4); t=t_(d); u=t/d; c=R.uniform(1300,2600); a=R.uniform(0,.35)
+        x=sum(band(noise(d),c*q,c*q*1.5)*np.exp(-((u-p)/.28)**2) for q,p in ((1.25,.3),(1,.55),(.8,.8)))
+        add(y,x/np.abs(x).max(),a,R.uniform(.3,.8))
+        tt=t_(.09); h=np.sin(2*np.pi*R.uniform(150,260)*tt)*np.exp(-tt*60)+.4*band(noise(.09),500,3000)*np.exp(-tt*110); add(y,h,a+d*.95,R.uniform(.3,.7))
+    return fade(np.tanh(y),.1)
+for i,n in enumerate((7,10,5)): save(f"arrows{i+1}",arrows(n))
+def thud(f):                                            # a heavy stone hits the ground or a wall
+    s=1.3; t=t_(s); y=np.sin(2*np.pi*np.cumsum(f*(.5+.5*np.exp(-t*20)))/SR)*np.exp(-t*8)
+    b=band(noise(s),70,600)*np.exp(-t*13); y+=.9*b/np.abs(b).max()
+    for _ in range(22):
+        a=R.uniform(.03,.7); d=band(noise(.06),350,3000)*np.exp(-t_(.06)*80); add(y,d/np.abs(d).max(),a,R.uniform(.05,.25)*(1-a))
+    y[:40]*=np.linspace(0,1,40); y=np.tanh(y*1.5); w=conv(y,room(.8,60,1800,int(f)))[:len(t)]; return fade(y+.35*w/np.abs(w).max(),.3)
+for i,f in enumerate((95,78,118)): save(f"thud{i+1}",thud(f))

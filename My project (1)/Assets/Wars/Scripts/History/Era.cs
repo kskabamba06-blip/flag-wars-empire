@@ -21,7 +21,11 @@ namespace Wars
     /// </summary>
     public class Era
     {
-        public int Year, Month = 1;
+        /// <summary>Years before Christ are below zero: -334 is 334 BC.</summary>
+        public int Year;
+        public int Month = 1;
+        /// <summary>Before guns: the armies fight with swords, bows and catapults.</summary>
+        public bool Old;
         public string Title, About;
         /// <summary>The world's people then, as a part of today's.</summary>
         public double PeopleShare;
@@ -37,11 +41,19 @@ namespace Wars
         public (int month, string from, string to)[] Wars = { };
         public Dictionary<string, string> OldNames = new Dictionary<string, string>();
 
+        /// <summary>A year as people write it, for example "334 BC".</summary>
+        public string YearText(int later = 0)
+        {
+            int year = Year + later;
+            if (Year < 0 && year >= 0) year++; // there was no year zero
+            return year < 0 ? -year + " BC" : year.ToString();
+        }
+
         public Power Find(string id) => Powers.Find(p => p.Id == id && p.Name != null);
 
         internal Era Add(string id, string name, string flag, double people, double money, double army, int strength, string land)
         {
-            Powers.Add(new Power { Id = id, Name = name, Flag = flag, People = people, Money = money, Army = army, Strength = strength, Land = land });
+            Powers.Add(new Power { Id = id, Name = name, Flag = flag ?? (Old ? "" : null), People = people, Money = money, Army = army, Strength = strength, Land = land });
             return this;
         }
 

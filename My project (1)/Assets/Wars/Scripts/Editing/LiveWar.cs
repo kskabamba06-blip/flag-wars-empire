@@ -15,10 +15,17 @@ namespace Wars
         public int Strength = 50;        // 1 to 100
         public WarStrategy Strategy;
         public bool Supports;            // lends part of its army to its team
+        public float Stand;              // the more of its land is lost, the harder it defends the rest
+        public float Lead = 1f;          // a great general: the army fights as if it were this many times bigger
+        public int Heart = -1;           // the cell of its capital: the closer the enemy comes, the harder it defends
+        public float Reach = 999f;       // how far from its capital a great general can lead the army, in degrees
+        public Rect Core;                // only the land in this box keeps a very big country standing (empty = all its land)
+        public bool NoShips;             // can't land troops on other coasts yet
+        public bool Follows;             // the great general on its side leads its army too, and gets the land it takes
 
         public ushort Number;            // its number in LandGrid.Owner
         public double Lost, StartTroops, Power;
-        public int Cells, StartCells;
+        public int Cells, StartCells, CoreCells, StartCore;
         public bool Out;
         internal float NextMissile, NextLanding;
         internal readonly List<int> Places = new List<int>(), Coast = new List<int>(), Edge = new List<int>(); // some of its cells
@@ -28,6 +35,10 @@ namespace Wars
         internal Vector2? NumberAt;      // where that number stands now
         internal float NumberZoom, NumberWait;
         internal bool NumberWhole;       // the whole number fits on its own land
+
+        /// <summary>How much of its land it still holds, from 0 to 1 (more than 1 when it took new land).</summary>
+        public float Left => StartCore > 0 ? CoreCells / (float)StartCore : Cells / (float)Math.Max(1, StartCells);
+        internal bool InCore(int cell) => Core.width > 0f && Core.Contains(LandGrid.LonLat(cell));
 
         /// <summary>A guess at a real army, from how many people and how much money the country has.</summary>
         public static Fighter For(MapNation n, int side)
@@ -76,6 +87,10 @@ namespace Wars
         public float SurrenderAt = 0.03f;
         /// <summary>How far guns and missiles reach, in degrees.</summary>
         public float Range = 999f;
+        /// <summary>Before guns: you hear swords and arrows.</summary>
+        public bool Old;
+        /// <summary>A place costs both sides about the same number of soldiers, also when one army is spread over a much bigger country.</summary>
+        public bool Even;
 
         private readonly LandGrid grid;
         private readonly System.Random random;
@@ -108,7 +123,7 @@ namespace Wars
                 {
                     if (f.Out) continue;
                     double land = Started ? 0.35 + 0.65 * Math.Min(1.5, f.Cells / (double)Math.Max(1, f.StartCells)) : 1;
-                    double p = (f.Active + f.Reserve * 0.3) * (0.5 + f.Strength / 100.0) * land;
+                    double p = (f.Active + f.Reserve * 0.3) * (0.5 + f.Strength / 100.0) * f.Lead * land;
                     all += p;
                     if (f.Side == 0) red += p;
                 }
@@ -130,7 +145,7 @@ namespace Wars
             }
             byNumber[0] = null;
             CountLand(Fighters);
-            foreach (var f in Fighters) f.StartCells = f.Cells;
+            foreach (var f in Fighters) { f.StartCells = f.Cells; f.StartCore = f.CoreCells; }
             Started = true;
             CountPower();
             foreach (var f in Fighters) MakeUnits(f);
@@ -150,6 +165,7 @@ namespace Wars
                     if (number == 0 || !count[number]) continue;
                     var f = byNumber[number];
                     f.Cells++;
+                    if (f.InCore(cell)) f.CoreCells++;
                     Remember(f.Places, cell, f.Cells);
                     int east = x < w - 1 ? cell + 1 : cell + 1 - w, west = x > 0 ? cell - 1 : cell - 1 + w;
                     int north = y < h - 1 ? cell + w : cell, south = y > 0 ? cell - w : cell;
@@ -188,6 +204,7 @@ namespace Wars
             foreach (var f in joining)
             {
                 f.StartCells = f.Cells;
+                f.StartCore = f.CoreCells;
                 MakeUnits(f);
             }
             joining.Clear();
@@ -284,7 +301,7 @@ namespace Wars
                 f.Reserve -= join;
                 f.Active += join;
                 if (Clock > f.NextMissile) FireMissile(f);
-                if (Clock > f.NextLanding) SendShip(f);
+                if (Clock > f.NextLanding && !f.NoShips) SendShip(f);
             }
             MoveShots(dt);
             MoveUnits(dt);
@@ -293,7 +310,7 @@ namespace Wars
                 if ((Blasts[i].Age += dt) > 1.6f) Blasts.RemoveAt(i);
 
             foreach (var f in Fighters)
-                if (!f.Out && (f.Cells <= f.StartCells * SurrenderAt || f.Active + f.Reserve < f.StartTroops * 0.02)) Surrender(f);
+                if (!f.Out && (f.Left <= SurrenderAt || f.Active + f.Reserve < f.StartTroops * 0.02)) Surrender(f);
             if (!HasSide(0)) Winner = 1;
             else if (!HasSide(1)) Winner = 0;
         }
@@ -311,9 +328,15 @@ namespace Wars
             foreach (var f in Fighters)
             {
                 double army = f.Supports && mates[f.Side] > 0 ? f.Active * 0.6 : f.Active + help[f.Side] / Math.Max(1, mates[f.Side]);
-                f.Power = Math.Max(1, army * (0.5 + f.Strength / 100.0));
+                f.Power = Math.Max(1, army * (0.5 + f.Strength / 100.0) * f.Lead);
             }
+            generals[0] = generals[1] = null;
+            foreach (var f in Fighters)
+                if (f.Heart >= 0 && !f.Out) generals[f.Side] = f;
         }
+
+        private readonly Fighter[] generals = new Fighter[2]; // for each side
+        private Fighter LeaderOf(Fighter f) => f.Follows && generals[f.Side] != null ? generals[f.Side] : f;
 
         private void Fight(int cell)
         {
@@ -329,10 +352,14 @@ namespace Wars
                 if (i < 4 && attacker == null) attacker = other;
             }
             if (attacker == null) return;
+            attacker = LeaderOf(attacker);
+            double guard = Math.Max(defender.Power, LeaderOf(defender).Power * 0.7);
 
             var a = Styles[(int)attacker.Strategy];
             var d = Styles[(int)defender.Strategy];
-            float better = (float)Math.Log(attacker.Power * a.attack / (defender.Power * d.defence)) * 0.8f;
+            float stand = Will(defender, cell);
+            float better = (float)Math.Log(attacker.Power * a.attack / (guard * d.defence * stand)) * 0.8f;
+            if (attacker.Heart >= 0) better -= Mathf.Max(0f, FromHeart(attacker, cell) - attacker.Reach) * 0.5f;
             // Each stretch of the front has its own luck for a while, so pockets form.
             float luck = (Noise(cell % LandGrid.W * 0.045f, cell / LandGrid.W * 0.045f + Clock * 0.06f) - 0.5f) * 4.5f;
             float chance = 1f / (1f + Mathf.Exp(-(better + (attacker.Side == 0 ? luck : -luck))));
@@ -340,11 +367,27 @@ namespace Wars
             if (Roll() < chance * 0.5f) Take(cell, attacker, true);
         }
 
+        // How much harder a country defends this place than usual.
+        private static float Will(Fighter f, int cell)
+        {
+            float will = 1f + f.Stand * Mathf.Clamp01(1f - f.Left);
+            if (f.Heart < 0) return will;
+            return will * (1f + 4f * Mathf.Clamp01(1f - FromHeart(f, cell) / 20f)); // 20 degrees around the capital
+        }
+
+        private static float FromHeart(Fighter f, int cell)
+        {
+            float x = Mathf.Abs(cell % LandGrid.W - f.Heart % LandGrid.W), y = cell / LandGrid.W - f.Heart / LandGrid.W;
+            x = Mathf.Min(x, LandGrid.W - x);
+            return Mathf.Sqrt(x * x + y * y) * LandGrid.Cell;
+        }
+
         private void Take(int cell, Fighter by, bool fought)
         {
             var from = byNumber[grid.Owner[cell]];
             grid.SetOwner(cell, by.Number);
             by.Cells++;
+            if (by.InCore(cell)) by.CoreCells++;
             if (Roll() < 0.1f) Remember(by.Places, cell, Math.Max(by.Cells, 4000));
             if (TouchesSea(cell)) by.Coast.Add(cell);
             by.Edge.Add(cell);
@@ -352,11 +395,13 @@ namespace Wars
             for (int i = 0; i < 4; i++) AddFront(LandGrid.Step(cell, Around[i].x, Around[i].y));
             if (from == null) return;
             from.Cells--;
+            if (from.InCore(cell)) from.CoreCells--;
             if (!fought) return;
             from.LastEnemy = by;
             double lost = from.Active / Math.Max(20, from.Cells) * 0.3;
+            if (Even) lost = Math.Min(from.Active * 0.001, Math.Sqrt(lost * by.Active / Math.Max(20, by.Cells) * 0.3));
             Lose(from, lost);
-            Lose(by, Math.Min(lost * 0.6, by.Active / Math.Max(20, by.Cells) * 0.5));
+            Lose(by, Even ? Math.Min(lost * 0.6, by.Active * 0.001) : Math.Min(lost * 0.6, by.Active / Math.Max(20, by.Cells) * 0.5));
         }
 
         // Bits of land that are completely cut off inside the other side fall at once,
@@ -402,7 +447,7 @@ namespace Wars
 
         private static void Lose(Fighter f, double troops)
         {
-            troops = Math.Min(f.Active, troops * Styles[(int)f.Strategy].losses);
+            troops = Math.Min(f.Active, troops * Styles[(int)f.Strategy].losses / f.Lead);
             f.Active -= troops;
             f.Lost += troops;
         }
@@ -494,13 +539,14 @@ namespace Wars
             if (enemy == null) return;
 
             int from = -1, to = -1;
-            float best = fighting ? 30f : 999f; // only short trips while there is fighting on land
+            float most = Even && f.Heart < 0 ? 35f : 999f; // in Face the Legends nobody sails from India to Greece, only the legend goes that far
+            float best = fighting ? 30f : most; // only short trips while there is fighting on land
             for (int i = 0; i < 40; i++)
             {
                 int a = PlaceOf(f, f.Coast), b = PlaceOf(enemy, enemy.Coast);
                 if (a < 0 || b < 0) break;
                 float far = Far(a, b);
-                if (far >= best || LandBetween(a, b) > 0.25f) continue; // ships stay on the water
+                if (far >= best || f.Heart >= 0 && FromHeart(f, b) > f.Reach || LandBetween(a, b) > 0.25f) continue; // ships stay on the water
                 best = far;
                 from = a;
                 to = b;
@@ -513,7 +559,7 @@ namespace Wars
             if (fighting) return;
             // No sea between them, like Mongolia and Kazakhstan: the army marches over the narrowest gap.
             best = ClosestEdges(f, enemy, out from, out to);
-            if (from < 0) return;
+            if (from < 0 || best > most) return;
             Shots.Add(new Shot { From = f, Start = LandGrid.LonLat(from), End = LandGrid.LonLat(to), Time = 2f + best * 0.2f, Target = to, March = true });
         }
 
@@ -568,7 +614,7 @@ namespace Wars
         private void Land(Shot s, Fighter now)
         {
             Blasts.Add(new Blast { At = s.End, Big = true });
-            double odds = s.From.Power / (s.From.Power + now.Power * 0.8);
+            double odds = s.From.Power / (s.From.Power + now.Power * 0.8 * Will(now, s.Target));
             if (Roll() > 0.25 + odds)
             {
                 Lose(s.From, s.From.Active * 0.01);
