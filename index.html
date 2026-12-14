@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Flag Wars: Empire | Free world map war game</title>
-<meta name="description" content="A free world map war game. Lead any country from 1683 to 1962, make allies, and fight the bots. Play in your browser or on your phone.">
+<meta name="description" content="A free world map war game. Lead any country from 1683 to 1962, or stand against Khalid ibn al-Walid, Genghis Khan, Alexander the Great and Napoleon. Play in your browser or on your phone.">
 <meta name="theme-color" content="#050d1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Flag Wars">
 <meta property="og:title" content="Flag Wars: Empire">
-<meta property="og:description" content="Lead any country from 1683 to 1962 and fight the bots. Free, in your browser.">
+<meta property="og:description" content="Lead any country from 1683 to 1962, or face the legends of history. Free, in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://flagwarsempire.pages.dev/">
 <meta property="og:image" content="https://flagwarsempire.pages.dev/og-image.jpg">
@@ -80,9 +80,17 @@
     </ul>
     <p class="small">The old borders are close to the real ones, but not exact.</p>
     <figure><img src="war.jpg" width="1101" height="509" alt="Germany at war with Poland and France on a map where every country is filled with its flag"></figure>
-    <h2>Two ways to play</h2>
+    <h2>New: Face the Legends</h2>
+    <p>They conquered the world. You lead their biggest rival. Can you survive? This is very hard!</p>
+    <ul class="years">
+      <li><b>633</b>Khalid ibn al-Walid against Rome or Persia</li><li><b>1219</b>Genghis Khan against Khwarazm or the Jin</li>
+      <li><b>334 BC</b>Alexander the Great against Persia or India</li><li><b>1812</b>Napoleon against Russia or Britain</li>
+    </ul>
+    <figure><img src="legends.jpg" width="1101" height="509" loading="lazy" alt="The Mongol Empire of Genghis Khan attacks the Khwarazmian Empire and the Jin Dynasty in the year 1219"></figure>
+    <h2>Three ways to play</h2>
     <div class="cols">
       <div><h3>You Against the Bots</h3><p>Build banks and army bases, keep your people happy, make allies and fight wars. Easy, Normal or Hard.</p></div>
+      <div><h3>Face the Legends</h3><p>Stand against a great conqueror. Time goes slowly, and the story tells you what really happened.</p></div>
       <div><h3>World Map Editor</h3><p>Change borders, flags and names, then watch a live war between any countries.</p></div>
     </div>
     <h2>Controls</h2>
@@ -99,7 +107,7 @@
   <div id="loading"><strong>Flag Wars: Empire</strong><div id="track"><div id="bar"></div></div><p id="note" role="status">Downloading the game</p></div>
 </div>
 <script>
-  const $ = id => document.getElementById(id), DIR = 'game-1.3/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 12000000], ["data-4.bin", 2016479]], "framework": [["framework.js.unityweb", 88347]], "code": [["code.wasm.unityweb", 12720852]]};
+  const $ = id => document.getElementById(id), DIR = 'game-1.4/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 12000000], ["data-4.bin", 2232786]], "framework": [["framework.js.unityweb", 88383]], "code": [["code.wasm.unityweb", 12740100]]};
   const canvas = $('unity-canvas'), note = $('note');
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // the right button drags the map
   const keeper = new Promise(ok => { // the helper that keeps the game on this device; never wait long for it
@@ -171,7 +179,7 @@
       note.textContent = 'Starting';
       await createUnityInstance(canvas, {
         dataUrl: link(data), frameworkUrl: link(framework, 'text/javascript'), codeUrl: link(code), streamingAssetsUrl: 'StreamingAssets',
-        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '1.3.0',
+        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '1.4.0',
         autoSyncPersistentDataPath: true, cacheControl: () => 'no-store', devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       }, p => { $('bar').style.width = 90 + 10 * p + '%'; });
       $('loading').remove();
