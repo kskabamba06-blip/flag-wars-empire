@@ -80,7 +80,10 @@
     </ul>
     <p class="small">The old borders are close to the real ones, but not exact.</p>
     <figure><img src="war.jpg" width="1101" height="509" alt="Germany at war with Poland and France on a map where every country is filled with its flag"></figure>
-    <h2>New: Face the Legends</h2>
+    <h2>New: the movie of your war</h2>
+    <p>Watch how the whole map changed, from your first month to your last. Then save it as a video: wide for YouTube, or tall for TikTok and Shorts.</p>
+    <figure><img src="movie.jpg" width="1280" height="720" loading="lazy" alt="A movie of the war between the Khwarazmian Empire and the Mongol Empire, in October 1220"></figure>
+    <h2>Face the Legends</h2>
     <p>They conquered the world. You lead their biggest rival. Can you survive? This is very hard!</p>
     <ul class="years">
       <li><b>633</b>Khalid ibn al-Walid against Rome or Persia</li><li><b>1219</b>Genghis Khan against Khwarazm or the Jin</li>
@@ -107,7 +110,7 @@
   <div id="loading"><strong>Flag Wars: Empire</strong><div id="track"><div id="bar"></div></div><p id="note" role="status">Downloading the game</p></div>
 </div>
 <script>
-  const $ = id => document.getElementById(id), DIR = 'game-1.4/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 12000000], ["data-4.bin", 2232786]], "framework": [["framework.js.unityweb", 88383]], "code": [["code.wasm.unityweb", 12740100]]};
+  const $ = id => document.getElementById(id), DIR = 'game-1.5/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 12000000], ["data-4.bin", 3949497]], "framework": [["framework.js.unityweb", 90222]], "code": [["code.wasm.unityweb", 12766427]]};
   const canvas = $('unity-canvas'), note = $('note');
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // the right button drags the map
   const keeper = new Promise(ok => { // the helper that keeps the game on this device; never wait long for it
@@ -179,7 +182,7 @@
       note.textContent = 'Starting';
       await createUnityInstance(canvas, {
         dataUrl: link(data), frameworkUrl: link(framework, 'text/javascript'), codeUrl: link(code), streamingAssetsUrl: 'StreamingAssets',
-        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '1.4.0',
+        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '1.5.0',
         autoSyncPersistentDataPath: true, cacheControl: () => 'no-store', devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       }, p => { $('bar').style.width = 90 + 10 * p + '%'; });
       $('loading').remove();
