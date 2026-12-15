@@ -93,6 +93,8 @@ namespace Wars
         /// <summary>Goes up when borders are settled after a war.</summary>
         public int LandVersion { get; private set; }
         public readonly HashSet<MapNation> Moved = new HashSet<MapNation>();
+        /// <summary>What happened on the map in every month, for the movie.</summary>
+        public Chronicle Story { get; private set; } = new Chronicle();
 
         private readonly Dictionary<MapNation, Realm> byNation = new Dictionary<MapNation, Realm>();
         private readonly HashSet<long> friends = new HashSet<long>();
@@ -102,11 +104,13 @@ namespace Wars
         private readonly Dictionary<string, int> advised = new Dictionary<string, int>();
         private float clock;
         private bool wonBefore;
+        private int told; // how much of the news the story has read
         private int nextOffer = 3; // the month when somebody may ask the player to be friends again
         private int nextMercy;     // the month when the enemies may offer peace to a losing player again
 
         private static readonly string[] MonthNames = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
-        public string Date => MonthNames[(Era.Month - 1 + Month) % 12] + " " + Era.YearText((Era.Month - 1 + Month) / 12);
+        public string Date => DateOf(Month);
+        public string DateOf(int month) => MonthNames[(Era.Month - 1 + month) % 12] + " " + Era.YearText((Era.Month - 1 + month) / 12);
 
         public Campaign(EditableMap map, Era era, Difficulty difficulty, int seed = 0, Legend legend = null)
         {
@@ -165,6 +169,7 @@ namespace Wars
             if (Difficulty == Difficulty.Hard) Player.Money *= 0.6;
             Player.Money = Math.Max(Player.Money, 1);
             PlayerShare = ShareOfWorld(Player);
+            Story.Look(Map, 0);
             if (Legend != null)
             {
                 Foe.Lead = Legend.Power[Legend.RivalNumber(nation.Id)];
@@ -412,6 +417,27 @@ namespace Wars
         private void NextMonth()
         {
             Month++;
+            PassMonth();
+            WriteStory();
+        }
+
+        // The movie shows what matters to the player: his wars and friends, and the legend's.
+        private void WriteStory()
+        {
+            Story.Look(Map, Month);
+            int lines = 0;
+            for (; told < News.Count; told++)
+            {
+                string line = News[told];
+                bool ours = line.Contains(Player.Name), his = Foe != null && line.Contains(Foe.Name);
+                bool matters = line.Contains("declared war") || line.Contains("attacks!") || line.Contains("surrendered") || line.Contains("joined the war") || line.Contains("made peace") || (ours && line.Contains("are allies now")) || line.StartsWith("You took");
+                if (!matters || !(ours || his || line.StartsWith("You took")) || ++lines > 2) continue;
+                Story.Tell(Month, line);
+            }
+        }
+
+        private void PassMonth()
+        {
             if (Legend != null && Month % 3 == 0 && Wars.Count > 0) SettleLand(); // this war never ends, so people and money move with the land on the way
             else CountBuildings();
             foreach (var r in Realms)
@@ -509,6 +535,7 @@ namespace Wars
         {
             Won = won;
             Ending = text;
+            Story.Look(Map, Month); // the last picture of the movie
         }
 
         /// <summary>After winning, the player can play on.</summary>
@@ -1016,6 +1043,7 @@ namespace Wars
                 if (Array.Find(Legend.Leaves, x => x.month == Month).nation is string id && !ChangeSides(ById(id))) continue;
                 MoreSoldiers(Natural(Foe) * s.army);
                 Questions.Add(new Question { Title = s.title, Text = s.text, Flag = Foe.Nation, Yes = "OK" });
+                Story.Tell(Month, s.title.Contains(" ") ? s.title : Legend.Name + ": " + s.title, true); // a name alone says little in the movie
             }
         }
 
@@ -1120,6 +1148,7 @@ namespace Wars
         {
             public int year, month, difficulty, capital, home;
             public string player, map, legend;
+            public Chronicle.Saved story;
             public float goal;
             public bool wonBefore;
             public List<SavedRealm> realms = new List<SavedRealm>();
@@ -1133,7 +1162,7 @@ namespace Wars
             if (Wars.Count > 0) SettleLand(); // land taken so far, and soldiers still in the field
             foreach (var war in Wars)
                 foreach (var f in war.Fighters) if (!f.Out) Of(f.Nation).Troops = f.Active + f.Reserve;
-            var s = new Saved { year = Era.Year, month = Month, difficulty = (int)Difficulty, player = Player.Nation.Id, legend = Legend?.Id, map = Map.ToJson(), goal = Goal, wonBefore = wonBefore, capital = capitalMonths, home = WarOf(Player)?.Find(Player.Nation).StartCore ?? 0 };
+            var s = new Saved { year = Era.Year, month = Month, difficulty = (int)Difficulty, player = Player.Nation.Id, legend = Legend?.Id, map = Map.ToJson(), story = Story.Save(), goal = Goal, wonBefore = wonBefore, capital = capitalMonths, home = WarOf(Player)?.Find(Player.Nation).StartCore ?? 0 };
             foreach (var r in Realms)
                 s.realms.Add(new SavedRealm
                 {
@@ -1166,6 +1195,8 @@ namespace Wars
         public Campaign(EditableMap map, Era era, Saved s) : this(map, era, (Difficulty)Mathf.Clamp(s.difficulty, 0, 2), 0, Legend.Find(s.legend))
         {
             Month = Mathf.Max(0, s.month);
+            Story = Chronicle.From(s.story);
+            Story.Look(map, Month);
             Buildings.Clear();
             if (s.buildings != null) Buildings.AddRange(s.buildings);
             friends.Clear();

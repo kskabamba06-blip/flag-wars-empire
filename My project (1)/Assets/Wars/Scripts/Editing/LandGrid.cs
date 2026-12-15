@@ -20,6 +20,8 @@ namespace Wars
 
         /// <summary>256-cell squares that changed and must be sent to the graphics card.</summary>
         public readonly bool[] DirtyTiles = new bool[(W / Tile) * (H / Tile)];
+        /// <summary>The same squares, for the story of the game (see Chronicle).</summary>
+        public readonly bool[] NewTiles = new bool[(W / Tile) * (H / Tile)];
         /// <summary>Goes up when the pieces of land are drawn again.</summary>
         public int RegionVersion { get; private set; }
 
@@ -52,7 +54,8 @@ namespace Wars
         public void SetOwner(int cell, ushort nation)
         {
             Owner[cell] = nation;
-            DirtyTiles[cell / W / Tile * (W / Tile) + cell % W / Tile] = true;
+            int tile = cell / W / Tile * (W / Tile) + cell % W / Tile;
+            DirtyTiles[tile] = NewTiles[tile] = true;
         }
 
         /// <summary>Fills in every cell again from the map's countries, provinces and conquered land.</summary>
@@ -60,7 +63,12 @@ namespace Wars
         {
             if (!SameRegions(map)) DrawRegions(map);
             map.FillOwners(Owner);
-            for (int i = 0; i < DirtyTiles.Length; i++) DirtyTiles[i] = true;
+            EverythingChanged();
+        }
+
+        public void EverythingChanged()
+        {
+            for (int i = 0; i < DirtyTiles.Length; i++) DirtyTiles[i] = NewTiles[i] = true;
         }
 
         private bool SameRegions(EditableMap map)

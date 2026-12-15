@@ -56,6 +56,8 @@ namespace Wars
         private Vector2 scroll;
         private Campaign.Saved saved;
         private MapLabels labels;
+        private MovieScreen movie;
+        private float movieAt = -1f;
         private MapCamera mapCamera;
         private Camera cam;
         private readonly List<string> log = new List<string>();
@@ -94,6 +96,7 @@ namespace Wars
 
         public void Close()
         {
+            if (Watching) movie.Close();
             Save();
             enabled = false;
             if (View != null) View.gameObject.SetActive(false);
@@ -107,7 +110,7 @@ namespace Wars
 
         private void Save()
         {
-            if (Game == null || !changed) return;
+            if (Game == null || !changed || Watching) return;
             changed = false;
             try
             {
@@ -251,10 +254,33 @@ namespace Wars
             messageUntil = Time.unscaledTime + 4f;
         }
 
+        // ---------- The movie of your war ----------
+
+        private bool Watching => movie != null && movie.IsOpen;
+
+        private void WatchMovie()
+        {
+            window = Window.None;
+            Selected = null;
+            placing = null;
+            Save(); // while the movie plays, other countries stand on the map
+            if (movie == null) movie = gameObject.AddComponent<MovieScreen>();
+            movie.Open(Game, View, mapCamera, () =>
+            {
+                paused = true;
+                dirty = true;
+                namesAt = 0f;
+                mapCamera.Use(IsPointerOverUi, View, leftDrag: true);
+                if (!Game.Player.Dead) FlyTo(Game.Player.Nation);
+            });
+        }
+
         // ---------- Every frame ----------
 
         private void Update()
         {
+            if (Watching) return;
+            if (movieAt >= 0f && Time.unscaledTime > movieAt) { movieAt = -1f; if (Game != null) WatchMovie(); return; }
             if (loadAt >= 0f && Time.unscaledTime > loadAt) // one frame later, so that "Loading" can be seen
             {
                 loadAt = -1f;
@@ -356,13 +382,14 @@ namespace Wars
 
         private void OnGUI()
         {
+            if (Watching) return;
             Ui.Begin();
             if (cam == null) cam = Camera.main;
             bool repaint = Event.current.type == EventType.Repaint;
             if (repaint) panelsBuilding.Clear();
 
             if (error != null) DrawError();
-            else if (loadAt >= 0f) GUI.Label(Panel(Ui.Middle(400f, 90f)), "Going back in time...", Ui.Centre);
+            else if (loadAt >= 0f || movieAt >= 0f) GUI.Label(Panel(Ui.Middle(400f, 90f)), movieAt >= 0f ? "Making your movie..." : "Going back in time...", Ui.Centre);
             else if (page == Page.Year) { if (legends) DrawLegends(); else DrawYears(); }
             else if (page == Page.Country) DrawChooseCountry();
             else DrawPlay(repaint);
@@ -708,7 +735,7 @@ namespace Wars
         private void DrawBar()
         {
             const float b = 88f;
-            int buttons = legend != null ? 8 : 9; // in Face the Legends time can't go faster
+            int buttons = legend != null ? 9 : 10; // in Face the Legends time can't go faster
             var r = Panel(new Rect(Ui.Width / 2f - b * buttons / 2f - 12f, Ui.Height - 102f, b * buttons + 24f, 84f));
             float x = r.x + 12f;
             bool Button(string icon, string text, bool on)
@@ -722,10 +749,13 @@ namespace Wars
             if (Button("people", "People", window == Window.People)) Toggle(Window.People);
             if (Button("swords", "Army", window == Window.Army)) Toggle(Window.Army);
             if (Button("globe", "World", window == Window.World)) Toggle(Window.World);
+            if (Button("movie", "Movie", false)) SoonMovie();
             if (Button("help", "Help", window == Window.Help)) Toggle(Window.Help);
             if (Button(paused ? "play" : "pause", paused ? "Go on" : "Pause", paused)) paused = !paused;
             if (legend == null && Button("speed", Speeds[speed] + "x", false)) speed = (speed + 1) % Speeds.Length;
         }
+
+        private void SoonMovie() => movieAt = Time.unscaledTime + 0.05f; // one frame later, so that the message can be seen
 
         private void Toggle(Window w)
         {
@@ -1038,12 +1068,13 @@ namespace Wars
 
         private void DrawEnding()
         {
-            var r = Dialog("", legend != null ? 720f : 620f, 320f, false);
+            var r = Dialog("", legend != null ? 720f : 620f, 386f, false);
             Ui.Flag(new Vector2(r.center.x, r.y + 62f), 64f, FlagLibrary.Get(Game.Player.Nation.Flag));
             GUI.Label(new Rect(r.x + 10f, r.y + 108f, r.width - 20f, 46f), Game.Won ? legend != null ? "You survived " + legend.Name + "!" : "You won!" : "Game over", Coloured(new GUIStyle(Ui.Title) { alignment = TextAnchor.MiddleCenter, fontSize = 32 }, Game.Won ? Good : Bad));
             GUI.Label(new Rect(r.x + 40f, r.y + 160f, r.width - 80f, 60f), Game.Ending.StartsWith("It is") ? Game.Ending : Game.Ending + " It is " + Game.Date + ".", new GUIStyle(Ui.Text) { alignment = TextAnchor.UpperCenter });
+            if (Ui.IconButton(new Rect(r.center.x - 190f, r.yMax - 142f, 380f, 54f), "movie", "Watch the movie of your war", true)) { SoonMovie(); return; }
             if (Game.Won && Ui.IconButton(new Rect(r.center.x - 254f, r.yMax - 74f, 246f, 50f), "play", "Play on")) { Game.PlayOn(); return; }
-            if (!Ui.IconButton(Game.Won ? new Rect(r.center.x + 8f, r.yMax - 74f, 246f, 50f) : new Rect(r.center.x - 130f, r.yMax - 74f, 260f, 50f), "reset", "New game", true)) return;
+            if (!Ui.IconButton(Game.Won ? new Rect(r.center.x + 8f, r.yMax - 74f, 246f, 50f) : new Rect(r.center.x - 130f, r.yMax - 74f, 260f, 50f), "reset", "New game")) return;
             try { if (File.Exists(SavePath)) File.Delete(SavePath); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Debug.LogWarning("[Wars] " + e.Message); }
             NewGame();

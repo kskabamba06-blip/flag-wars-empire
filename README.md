@@ -60,6 +60,10 @@ The old borders are made from today's provinces, so they are close to the real o
 
 Everything about the years is written down in `Scripts/History/History.cs`: who owned which land, flags, armies, allies and wars. To add a year, copy one of them and change it.
 
+## The movie of your war
+
+Press **Movie** in the bar at the bottom (or **Watch the movie of your war** when a game is over) to see how the map changed, month by month. **Wide** or **Tall** chooses the shape, for YouTube or for TikTok. You can drag and zoom the map. **Save video** makes a video with music: on Windows you find it in **Videos > Flag Wars**, and on the website a button saves or shares it.
+
 ## Face the Legends
 
 | Legend | Year | You lead |
@@ -132,6 +136,9 @@ The game also works without the photo: it paints its own Earth when it starts.
 | `Scripts/History/Legend.cs`, `LegendWorlds.cs` | The conquerors of Face the Legends, and their old worlds |
 | `Scripts/History/Campaign.cs` | The rules of You Against the Bots and Face the Legends: money, buildings, people, allies, wars, and what bots and legends do |
 | `Scripts/History/CampaignScreen.cs` | Its screens and buttons |
+| `Scripts/History/Chronicle.cs` | Remembers how the map looked in every month |
+| `Scripts/History/MovieScreen.cs` | The movie of your war |
+| `Scripts/History/MovieSaver.cs`, `Plugins/WebGL/MovieSaver.jslib` | Save the movie as a video on Windows and in a browser |
 | `Scripts/History/FlagPainter.cs` | Paints old flags from a line of text |
 | `Resources/Shaders/WarsMapGrid.shader` | Draws flags, borders and land |
 | `Scripts/UI/MainMenu.cs`, `Ui.cs` | Start screen, and shared styles |

@@ -322,6 +322,27 @@ namespace Wars
 
         public void LookChanged() => LookVersion++;
 
+        /// <summary>
+        /// Lends the world to a movie: other countries stand in the list, and they may take all the land. What comes back gives
+        /// the real countries their land again, exactly as it was, also in the middle of a war.
+        /// </summary>
+        public Action Lend(List<MapNation> cast)
+        {
+            var nations = new List<MapNation>(Nations);
+            var holders = Regions.ConvertAll(r => r.Owner);
+            var land = (ushort[])Grid.Owner.Clone();
+            Nations.Clear();
+            Nations.AddRange(cast);
+            return () =>
+            {
+                Nations.Clear();
+                Nations.AddRange(nations);
+                for (int i = 0; i < holders.Count; i++) Regions[i].Owner = holders[i];
+                Array.Copy(land, Grid.Owner, land.Length);
+                Grid.EverythingChanged();
+            };
+        }
+
         public void Give(MapRegion region, MapNation to)
         {
             if (region == null || to == null) return;

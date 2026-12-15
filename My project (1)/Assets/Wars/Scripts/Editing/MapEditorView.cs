@@ -165,6 +165,17 @@ namespace Wars
             material.SetFloat("_SelectedRegion", selectedRegion != null ? map.Regions.IndexOf(selectedRegion) + 1 : 0);
         }
 
+        /// <summary>Other countries are on the map now (a movie began or ended): everything is drawn again, but the cells stay as they are.</summary>
+        public void ShowAgain()
+        {
+            builtShape = map.ShapeVersion;
+            flagAreas.Clear();
+            flagOf.Clear();
+            foreach (var n in map.Nations) LayFlags(n);
+            Names.Place();
+            Refresh(null, null);
+        }
+
         /// <summary>After a war in the game against bots: only these countries changed, so the rest can stay as it is.</summary>
         public void LandMoved(IEnumerable<MapNation> nations, MapNation selected)
         {

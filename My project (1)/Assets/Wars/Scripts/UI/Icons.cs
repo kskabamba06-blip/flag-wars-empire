@@ -25,6 +25,7 @@ namespace Wars
             ["undo"] = p => (Ring(p + new Vector2(0f, 0.12f), 0.58f, 0.12f) && !(p.x < 0.05f && p.y > -0.1f)) || Triangle(p, -0.5f, 0.45f, 0.1f, 0.9f, 0.1f, 0f),
             ["ranks"] = p => (Mathf.Abs(p.x + 0.55f) < 0.2f && p.y > -0.75f && p.y < -0.05f) || (Mathf.Abs(p.x) < 0.2f && p.y > -0.75f && p.y < 0.75f) || (Mathf.Abs(p.x - 0.55f) < 0.2f && p.y > -0.75f && p.y < 0.3f),
             ["folder"] = p => (Mathf.Abs(p.x) < 0.85f && p.y > -0.65f && p.y < 0.35f) || (p.x > -0.85f && p.x < -0.05f && p.y >= 0.2f && p.y < 0.62f),
+            ["movie"] = p => (Box(p, 0.88f, 0.7f) && !Box(p, 0.74f, 0.4f) && !(Mathf.Abs(Mathf.Abs(p.y) - 0.55f) < 0.07f && Mathf.Repeat(p.x + 0.88f, 0.35f) < 0.17f)) || Triangle(p, -0.2f, 0.28f, -0.2f, -0.28f, 0.3f, 0f),
             ["menu"] = p => Mathf.Abs(p.x) < 0.75f && (Mathf.Abs(p.y) < 0.1f || Mathf.Abs(p.y - 0.5f) < 0.1f || Mathf.Abs(p.y + 0.5f) < 0.1f),
             ["close"] = p => Line(p, -0.55f, -0.55f, 0.55f, 0.55f, 0.13f) || Line(p, -0.55f, 0.55f, 0.55f, -0.55f, 0.13f),
             ["check"] = p => Line(p, -0.65f, 0f, -0.15f, -0.5f, 0.14f) || Line(p, -0.15f, -0.5f, 0.7f, 0.5f, 0.14f),
