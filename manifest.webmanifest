@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Flag Wars: Empire",
   "short_name": "Flag Wars",
-  "description": "A free world map war game. Lead any country from 1683 to 1962, or face the legends of history.",
+  "description": "A free world map war game. Lead any country from 1683 to today, or face the legends of history.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

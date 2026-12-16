@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Flag Wars: Empire | Free world map war game</title>
-<meta name="description" content="A free world map war game. Lead any country from 1683 to 1962, or stand against Khalid ibn al-Walid, Genghis Khan, Alexander the Great and Napoleon. Play in your browser or on your phone.">
+<meta name="description" content="A free world map war game. Lead any country from 1683 to today, or stand against Khalid ibn al-Walid, Genghis Khan, Alexander the Great and Napoleon. Play in your browser or on your phone.">
 <meta name="theme-color" content="#050d1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Flag Wars">
 <meta property="og:title" content="Flag Wars: Empire">
-<meta property="og:description" content="Lead any country from 1683 to 1962, or face the legends of history. Free, in your browser.">
+<meta property="og:description" content="Lead any country from 1683 to today, or face the legends of history. Free, in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://flagwarsempire.pages.dev/">
 <meta property="og:image" content="https://flagwarsempire.pages.dev/og-image.jpg">
@@ -70,17 +70,21 @@
       <button class="btn" id="install" hidden>Install the app</button>
       <a class="btn" href="https://github.com/kskabamba06-blip/flag-wars-empire/releases/latest">Download for Windows</a>
     </div>
-    <p class="small" id="size">No account needed. The first start downloads about 50 MB, so use Wi-Fi. After that you can also play without internet.</p>
+    <p class="small" id="size">No account needed. The first start downloads about 45 MB, so use Wi-Fi. After that you can also play without internet.</p>
   </header>
   <main>
     <h2>Choose your year</h2>
     <ul class="years">
       <li><b>1683</b>The Ottoman Empire</li><li><b>1812</b>Napoleon's wars</li><li><b>1914</b>World War 1</li><li><b>1939</b>World War 2 begins</li>
-      <li><b>1941</b>World War 2 at its height</li><li><b>1945</b>After World War 2</li><li><b>1962</b>The Cold War</li>
+      <li><b>1941</b>World War 2 at its height</li><li><b>1945</b>After World War 2</li><li><b>1962</b>The Cold War</li><li><b>2026</b>The world today</li>
     </ul>
     <p class="small">The old borders are close to the real ones, but not exact.</p>
-    <figure><img src="war.jpg" width="1101" height="509" alt="Germany at war with Poland and France on a map where every country is filled with its flag"></figure>
-    <h2>New: the movie of your war</h2>
+    <figure><img src="war.jpg" width="1101" height="509" alt="Egypt tries to conquer the world: its army marches into Sudan on a map with real mountains, where every country is filled with its flag"></figure>
+    <h2>New: What If?</h2>
+    <p>What if Egypt, Brazil or any other country tried to conquer the world? Choose one and watch. The story is different every time.</p>
+    <h2>New: a real map</h2>
+    <p>Real mountains, lakes and sea floor, snow in winter, city lights at night, and 266 big cities. Mountains, winter and big cities slow armies down. The game also speaks Arabic now.</p>
+    <h2>The movie of your war</h2>
     <p>Watch how the whole map changed, from your first month to your last. Then save it as a video: wide for YouTube, or tall for TikTok and Shorts.</p>
     <figure><img src="movie.jpg" width="1280" height="720" loading="lazy" alt="A movie of the war between the Khwarazmian Empire and the Mongol Empire, in October 1220"></figure>
     <h2>Face the Legends</h2>
@@ -90,10 +94,11 @@
       <li><b>334 BC</b>Alexander the Great against Persia or India</li><li><b>1812</b>Napoleon against Russia or Britain</li>
     </ul>
     <figure><img src="legends.jpg" width="1101" height="509" loading="lazy" alt="The Mongol Empire of Genghis Khan attacks the Khwarazmian Empire and the Jin Dynasty in the year 1219"></figure>
-    <h2>Three ways to play</h2>
+    <h2>Four ways to play</h2>
     <div class="cols">
       <div><h3>You Against the Bots</h3><p>Build banks and army bases, keep your people happy, make allies and fight wars. Easy, Normal or Hard.</p></div>
       <div><h3>Face the Legends</h3><p>Stand against a great conqueror. Time goes slowly, and the story tells you what really happened.</p></div>
+      <div><h3>What If?</h3><p>Choose any country. It tries to conquer the whole world by itself, and you watch what happens.</p></div>
       <div><h3>World Map Editor</h3><p>Change borders, flags and names, then watch a live war between any countries.</p></div>
     </div>
     <h2>Controls</h2>
@@ -102,7 +107,7 @@
       <div><h3>Computer</h3><p>Click to choose, drag to move the map, and scroll to zoom.</p></div>
     </div>
   </main>
-  <footer class="small">Your game is saved only in this browser. Earth picture: NASA Earth Observatory. Map data: Natural Earth. Flags: Flagpedia. <a href="https://github.com/kskabamba06-blip/flag-wars-empire">Code on GitHub</a></footer>
+  <footer class="small">Your game is saved only in this browser. Earth, mountains and city lights: NASA Earth Observatory and GEBCO. Map data: Natural Earth. Flags: Flagpedia. <a href="https://github.com/kskabamba06-blip/flag-wars-empire">Code on GitHub</a></footer>
 </div>
 <div id="game">
   <canvas id="unity-canvas" tabindex="-1"></canvas>
@@ -110,7 +115,7 @@
   <div id="loading"><strong>Flag Wars: Empire</strong><div id="track"><div id="bar"></div></div><p id="note" role="status">Downloading the game</p></div>
 </div>
 <script>
-  const $ = id => document.getElementById(id), DIR = 'game-1.5/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 12000000], ["data-4.bin", 3949497]], "framework": [["framework.js.unityweb", 90222]], "code": [["code.wasm.unityweb", 12766427]]};
+  const $ = id => document.getElementById(id), DIR = 'game-1.6/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 7793116]], "framework": [["framework.js.unityweb", 90228]], "code": [["code.wasm.unityweb", 12790096]]};
   const canvas = $('unity-canvas'), note = $('note');
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // the right button drags the map
   const keeper = new Promise(ok => { // the helper that keeps the game on this device; never wait long for it
@@ -182,7 +187,7 @@
       note.textContent = 'Starting';
       await createUnityInstance(canvas, {
         dataUrl: link(data), frameworkUrl: link(framework, 'text/javascript'), codeUrl: link(code), streamingAssetsUrl: 'StreamingAssets',
-        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '1.5.0',
+        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '1.6',
         autoSyncPersistentDataPath: true, cacheControl: () => 'no-store', devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       }, p => { $('bar').style.width = 90 + 10 * p + '%'; });
       $('loading').remove();
