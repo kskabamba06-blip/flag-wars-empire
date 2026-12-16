@@ -16,23 +16,54 @@ namespace Wars
         private static readonly int GlobeId = Shader.PropertyToID("_WarsGlobe");
         private static readonly int PixelsId = Shader.PropertyToID("_Pixels");
 
+        private static readonly int InfoId = Shader.PropertyToID("_WarsInfo");
+        private static readonly int LakesId = Shader.PropertyToID("_WarsLakes");
+        private static readonly int BlurryId = Shader.PropertyToID("_WarsBlurry");
+        private static readonly int SnowId = Shader.PropertyToID("_WarsSnow");
+        private static readonly int NightId = Shader.PropertyToID("_WarsNight");
+        private static readonly int LightsId = Shader.PropertyToID("_WarsLights");
+
         /// <summary>Realistic ground and sea, or plain flat colours.</summary>
         public static bool Real = true;
+        /// <summary>The time of the year: 0 = the start of January, 0.5 = the start of July, or less than 0 for a world without seasons.</summary>
+        public static float Season = -1f;
+        /// <summary>A dark world with city lights.</summary>
+        public static bool Night;
+        /// <summary>How many city lights there are. Long ago there were none.</summary>
+        public static float CityLights = 1f;
+        private static float night, lastSeason = -1f;
 
         private Camera cam;
-        private Texture2D photo;
+        private Texture2D photo, info, lakes, plain;
         private RenderTexture painted;
         private MeshRenderer sea, coast, space;
 
         public void Build(List<List<Vector2[]>> countryRings)
         {
             cam = Camera.main;
-            photo = Resources.Load<Texture2D>("Earth/earth");
+            // Browsers on a computer get sharper pictures than phones, which have less memory. The Windows game has the sharpest ones.
+            bool sharp = Application.platform == RuntimePlatform.WebGLPlayer && !Application.isMobilePlatform
+                && SystemInfo.maxTextureSize >= 8192 && SystemInfo.SupportsTextureFormat(TextureFormat.DXT1);
+            photo = Load(sharp, "Earth/sharp", "Earth/earth");
+            info = Load(sharp, "Earth/infosharp", "Earth/info");
+            lakes = Resources.Load<Texture2D>("Earth/lakes");
+            if (info == null)
+            {
+                plain = new Texture2D(1, 1, TextureFormat.RGBA32, false, true) { hideFlags = HideFlags.DontSave };
+                plain.SetPixel(0, 0, new Color(0f, 0.5f, 0f, 1f)); // low, flat and dark
+                plain.Apply();
+            }
             sea = MakeRenderer("Sea", MakeGrid(), "Wars/Sea", -20);
             coast = MakeRenderer("Shallow water", new Mesh(), "Wars/Coast", -19);
             MapEditorView.FillLines(coast.GetComponent<MeshFilter>().sharedMesh, Coasts(countryRings));
             space = MakeRenderer("Space", MakeSquare(600f), "Wars/Space", -21);
             LateUpdate();
+        }
+
+        private static Texture2D Load(bool sharp, string better, string normal)
+        {
+            var picture = sharp ? Resources.Load<Texture2D>(better) : null;
+            return picture != null ? picture : Resources.Load<Texture2D>(normal);
         }
 
         private void LateUpdate()
@@ -42,6 +73,15 @@ namespace Wars
             Shader.SetGlobalTexture(EarthId, photo != null ? (Texture)photo : painted);
             Shader.SetGlobalFloat(PhotoId, photo != null ? 1f : 0f);
             Shader.SetGlobalFloat(RealId, Real ? 1f : 0f);
+            Shader.SetGlobalTexture(InfoId, info != null ? info : plain);
+            Shader.SetGlobalTexture(LakesId, lakes != null ? lakes : Texture2D.blackTexture);
+            Shader.SetGlobalFloat(BlurryId, Mathf.Log((photo != null ? photo.width : 4096) / 170f, 2f));
+            lastSeason = Season < 0f ? -1f : lastSeason < 0f ? Season
+                : Mathf.Repeat(lastSeason + (Mathf.Repeat(Season - lastSeason + 0.5f, 1f) - 0.5f) * Mathf.Min(1f, Time.unscaledDeltaTime * 2f), 1f); // the snow comes slowly
+            Shader.SetGlobalFloat(SnowId, lastSeason < 0f ? 0f : 1f + Winter(lastSeason));
+            night = Mathf.MoveTowards(night, Night && Real ? 1f : 0f, Time.unscaledDeltaTime * 1.5f);
+            Shader.SetGlobalFloat(NightId, Mathf.SmoothStep(0f, 1f, night));
+            Shader.SetGlobalFloat(LightsId, CityLights);
 
             bool globe = Shader.GetGlobalFloat(GlobeId) > 0.5f;
             space.enabled = globe;
@@ -51,6 +91,12 @@ namespace Wars
             float perDegree = Screen.height / (2f * cam.orthographicSize) * (globe ? MapEditorView.GlobeRadius * Mathf.Deg2Rad : 1f);
             coast.sharedMaterial.SetFloat(PixelsId, 5f * perDegree); // 2.5 degrees out to sea
         }
+
+        /// <summary>How much winter it is in the north: 1 at the end of January, 0 at the end of July.</summary>
+        public static float Winter(float season) => 0.5f + 0.5f * Mathf.Cos((season - 0.07f) * Mathf.PI * 2f);
+
+        /// <summary>How many city lights shone at night in this year.</summary>
+        public static float LightsIn(int year) => year < 1880 ? 0f : year < 1945 ? Mathf.Lerp(0.05f, 0.4f, (year - 1880) / 65f) : Mathf.Lerp(0.4f, 1f, (year - 1945) / 65f);
 
         private void Paint()
         {
@@ -136,6 +182,7 @@ namespace Wars
                 Destroy(r.GetComponent<MeshFilter>().sharedMesh);
                 Destroy(r.sharedMaterial);
             }
+            if (plain != null) Destroy(plain);
             if (painted != null)
             {
                 painted.Release();

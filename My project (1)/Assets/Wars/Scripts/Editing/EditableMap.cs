@@ -123,6 +123,7 @@ namespace Wars
     [Serializable]
     public class SavedMap
     {
+        public int year; // 0 = today
         public List<SavedNation> nations = new List<SavedNation>();
         public List<SavedRegion> regions = new List<SavedRegion>();
         public List<SavedSplit> splits = new List<SavedSplit>();
@@ -164,6 +165,8 @@ namespace Wars
 
         /// <summary>Goes up when land changes hands or is split: the map must be rebuilt.</summary>
         public int ShapeVersion { get; private set; }
+        /// <summary>The year the map shows. It decides which cities there are, and their names.</summary>
+        public int Year { get; private set; } = Cities.Today;
         /// <summary>Goes up when only names, colours or flags change.</summary>
         public int LookVersion { get; private set; }
 
@@ -171,10 +174,22 @@ namespace Wars
         private readonly List<string> undo = new List<string>(), redo = new List<string>();
 
         /// <summary>Conquered land that has a different owner from the rest of its province.</summary>
-        public List<SavedCells> Cells { get; private set; } = new List<SavedCells>();
+        public List<SavedCells> Cells
+        {
+            get { if (cellsLate) SaveCells(settled); return cells; }
+            private set { cells = value; cellsLate = false; held = null; }
+        }
+        private List<SavedCells> cells = new List<SavedCells>();
+
+        // In a game the land is settled often, so only what changed is looked at.
+        private class Share { public int Cells; public double Km2; }
+        private ushort[] settled; // every cell's owner the last time
+        private Dictionary<int, Share> held; // how much of each province (x 65536) each country (+) has
+        private bool cellsLate; // "Cells" is only written down when somebody asks for it
+
         /// <summary>The world in small squares. Call SyncGrid after land changes hands.</summary>
         public readonly LandGrid Grid = new LandGrid();
-        public void SyncGrid() => Grid.Sync(this);
+        public void SyncGrid() { var now = Cells; Grid.Sync(this); held = null; }
         private readonly Func<EditableMap, bool> reload;
         private const int MaxUndo = 40;
 
@@ -328,6 +343,7 @@ namespace Wars
         /// </summary>
         public Action Lend(List<MapNation> cast)
         {
+            if (cellsLate) SaveCells(settled); // while the right countries are still in the list
             var nations = new List<MapNation>(Nations);
             var holders = Regions.ConvertAll(r => r.Owner);
             var land = (ushort[])Grid.Owner.Clone();
@@ -470,7 +486,8 @@ namespace Wars
         /// </summary>
         public void KeepBorders(Dictionary<MapNation, MapNation> heirs, bool inGame = false)
         {
-            if (!inGame) RememberForUndo();
+            if (inGame) { Settle(heirs); return; }
+            RememberForUndo();
             var owners = Grid.Owner;
             var old = new ushort[owners.Length];
             FillOwners(old);
@@ -517,8 +534,99 @@ namespace Wars
                 if (to != Regions[i].Owner) Transfer(Regions[i], to);
             }
             SaveCells(owners);
+            CountExtraLand();
+            MovePeople(before, moved);
+            RemoveEmptyNations();
+            ShapeVersion++;
+        }
 
-            // People and money go with the land.
+        /// <summary>Counts the whole world once, so that settling the land is quick later.</summary>
+        public void GetReady()
+        {
+            if (held != null) return;
+            settled ??= new ushort[Grid.Owner.Length];
+            FillOwners(settled);
+            var made = new Dictionary<int, Share>();
+            Share share = null;
+            for (int i = 0, last = 0; i < settled.Length; i++)
+            {
+                if (settled[i] == 0) continue;
+                int key = Grid.Region[i] * 65536 + settled[i];
+                if (key != last && !made.TryGetValue(key, out share)) made[key] = share = new Share();
+                last = key;
+                share.Cells++;
+                share.Km2 += LandGrid.CellKm2(i);
+            }
+            held = made;
+            for (int t = 0; t < Grid.TouchedTiles.Length; t++) Grid.TouchedTiles[t] = true;
+        }
+
+        // The same as KeepBorders, but it only looks at the squares of the map where something happened.
+        private void Settle(Dictionary<MapNation, MapNation> heirs)
+        {
+            GetReady();
+            var owners = Grid.Owner;
+            var before = new Dictionary<MapNation, double>();
+            foreach (var n in Nations) before[n] = n.AreaKm2;
+            var moved = new Dictionary<(MapNation from, MapNation to), double>();
+            for (int tile = 0; tile < Grid.TouchedTiles.Length; tile++)
+            {
+                if (!Grid.TouchedTiles[tile]) continue;
+                Grid.TouchedTiles[tile] = false;
+                for (int y = 0, first = LandGrid.FirstCell(tile); y < LandGrid.Tile; y++)
+                    for (int i = first + y * LandGrid.W, end = i + LandGrid.Tile; i < end; i++)
+                    {
+                        int was = settled[i], now = owners[i];
+                        if (was == now || was == 0 || now == 0) continue;
+                        settled[i] = (ushort)now;
+                        double km2 = LandGrid.CellKm2(i);
+                        Change(Grid.Region[i] * 65536 + was, -1, -km2);
+                        Change(Grid.Region[i] * 65536 + now, 1, km2);
+                        var pair = (Nations[was - 1], Nations[now - 1]);
+                        moved.TryGetValue(pair, out double all);
+                        moved[pair] = all + km2;
+                    }
+            }
+
+            var most = new Dictionary<int, (int owner, int cells)>();
+            foreach (var pair in held)
+            {
+                int place = pair.Key / 65536, owner = pair.Key % 65536;
+                if (!most.TryGetValue(place, out var best) || pair.Value.Cells > best.cells) most[place] = (owner, pair.Value.Cells);
+            }
+            for (int i = 0; i < Regions.Count; i++)
+            {
+                MapNation to = Regions[i].Owner;
+                if (most.TryGetValue(i + 1, out var best)) to = Nations[best.owner - 1];
+                else if (heirs.TryGetValue(to, out var heir)) to = heir;
+                if (to != Regions[i].Owner) Transfer(Regions[i], to);
+            }
+
+            foreach (var n in Nations) n.ExtraKm2 = 0;
+            foreach (var pair in held)
+            {
+                int place = pair.Key / 65536;
+                MapNation by = Nations[pair.Key % 65536 - 1], of = place > 0 && place <= Regions.Count ? Regions[place - 1].Owner : by;
+                if (of == by) continue;
+                by.ExtraKm2 += pair.Value.Km2;
+                of.ExtraKm2 -= pair.Value.Km2;
+            }
+            cellsLate = true;
+            MovePeople(before, moved);
+            ShapeVersion++;
+        }
+
+        private void Change(int key, int cellsMore, double km2More)
+        {
+            if (!held.TryGetValue(key, out var share)) held[key] = share = new Share();
+            share.Cells += cellsMore;
+            share.Km2 += km2More;
+            if (share.Cells <= 0) held.Remove(key);
+        }
+
+        // People and money go with the land.
+        private void MovePeople(Dictionary<MapNation, double> before, Dictionary<(MapNation from, MapNation to), double> moved)
+        {
             var people = new Dictionary<MapNation, double>();
             var money = new Dictionary<MapNation, double>();
             foreach (var n in Nations) { people[n] = n.Population; money[n] = n.GdpMillions; }
@@ -530,8 +638,6 @@ namespace Wars
                 from.Population -= p; to.Population += p;
                 from.GdpMillions -= g; to.GdpMillions += g;
             }
-            if (!inGame) RemoveEmptyNations(); // a game keeps them: other wars count on each country's place in the list
-            ShapeVersion++;
         }
 
         // Writes down every cell whose owner is not the owner of its province.
@@ -549,8 +655,8 @@ namespace Wars
                 c.runs.Add(start);
                 c.runs.Add(i - start + 1);
             }
-            Cells = new List<SavedCells>(byNation.Values);
-            CountExtraLand();
+            cells = new List<SavedCells>(byNation.Values);
+            cellsLate = false;
         }
 
         private void CountExtraLand()
@@ -590,6 +696,7 @@ namespace Wars
                 c.runs = keep;
             }
             Cells.RemoveAll(c => c.runs.Count == 0);
+            held = null;
             CountExtraLand();
         }
 
@@ -598,6 +705,7 @@ namespace Wars
         {
             RememberForUndo();
             Reload();
+            Year = era.Year;
             var people = new Dictionary<MapRegion, double>();
             foreach (var n in Nations)
             {
@@ -619,6 +727,7 @@ namespace Wars
                 var p = era.Find(n.Id);
                 double sum = 0;
                 foreach (var r in n.Regions) sum += people[r];
+                if (era.IsToday) continue; // the map already knows today's people and money
                 n.Population = Math.Round(p != null && p.People > 0 ? p.People * 1e6 : sum);
                 n.GdpMillions = Math.Round(Math.Max(1, p != null && p.Money > 0 ? p.Money * 1000 : n.Population / 1e6 * era.MoneyPerMillion));
                 if (p == null && era.OldNames.TryGetValue(n.Id, out string old)) { n.Name = old; n.Flag = ""; }
@@ -636,6 +745,7 @@ namespace Wars
 
         private void Reload()
         {
+            Year = Cities.Today;
             Regions.Clear();
             Nations.Clear();
             splits.Clear();
@@ -648,7 +758,7 @@ namespace Wars
 
         public string ToJson()
         {
-            var save = new SavedMap();
+            var save = new SavedMap { year = Year };
             foreach (var n in Nations)
                 save.nations.Add(new SavedNation
                 {
@@ -676,6 +786,7 @@ namespace Wars
 
         private void Apply(SavedMap save)
         {
+            int year = save.year == 0 ? Cities.Today : save.year;
             bool sameSplits = save.splits.Count == splits.Count;
             for (int i = 0; sameSplits && i < splits.Count; i++)
                 sameSplits = save.splits[i].region == splits[i].region && save.splits[i].from == splits[i].from && save.splits[i].to == splits[i].to;
@@ -684,6 +795,7 @@ namespace Wars
                 Reload(); // brings back land that was cut
                 foreach (var s in save.splits) SplitNow(s);
             }
+            Year = year;
 
             var byId = new Dictionary<string, MapNation>();
             foreach (var r in Regions) byId[r.OriginalOwner.Id] = r.OriginalOwner; // nations that had vanished too

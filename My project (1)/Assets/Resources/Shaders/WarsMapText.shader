@@ -31,7 +31,9 @@ Shader "Wars/MapText"
                 float3 p = WarsProject(vertex.xy, front);
                 o.pos = UnityObjectToClipPos(float4(p, 1));
                 o.uv = uv;
-                o.look = float3(size.y, saturate((size.x * _PixelsPerDegree - 6) / 3), front); // too small to read: hidden
+                float tall = size.x * _PixelsPerDegree; // pixels
+                // Too small to read: hidden. Up close a giant name would cover the land, so it fades away.
+                o.look = float3(size.y, saturate((tall - 6) / 3) * (1 - smoothstep(0.05, 0.11, tall / _ScreenParams.y)), front);
                 return o;
             }
 

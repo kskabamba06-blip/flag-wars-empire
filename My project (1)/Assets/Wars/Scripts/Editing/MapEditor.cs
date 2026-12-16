@@ -58,6 +58,8 @@ namespace Wars
             War?.Leave();
             if (Map != null && (changedSinceSave || seenShape != Map.ShapeVersion)) Save(AutosaveName);
             GameInput.Typing = false;
+            EarthBackdrop.Season = -1f;
+            EarthBackdrop.Night = false;
             enabled = false;
             if (hud != null) hud.enabled = false;
             if (View != null) View.gameObject.SetActive(false);
@@ -107,6 +109,7 @@ namespace Wars
         private void Update()
         {
             if (Map == null) return;
+            EarthBackdrop.Season = hud.Winter ? 0.07f : -1f;
             War.Update();
             if (GameInput.CancelPressed && !War.Busy)
             {

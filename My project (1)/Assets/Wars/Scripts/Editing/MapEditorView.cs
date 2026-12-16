@@ -93,6 +93,7 @@ namespace Wars
             if (cam == null) return;
             float perDegree = Screen.height / (2f * cam.orthographicSize) * (Globe ? GlobeRadius * Mathf.Deg2Rad : 1f);
             material.SetFloat("_Pixel", 1f / (perDegree * LandGrid.Cell));
+            material.SetVector("_Wash", FlagMap ? new Vector4(0.8f, 0.52f) : new Vector4(0.58f, 0.4f));
             rivers.Fit(perDegree, ShowRivers);
             // Province lines only show once there is room for them.
             material.SetFloat("_Provinces", ShowProvinces && map.HasProvinces ? Mathf.Clamp01((perDegree - 14f) / 30f) * 0.4f : 0f);
@@ -316,6 +317,9 @@ namespace Wars
             return place;
         }
 
+        private ushort[] squarePixels;
+        private int nextSquare;
+
         // Sends only the squares of the world where land changed hands.
         private void SendChangedCells()
         {
@@ -325,7 +329,7 @@ namespace Wars
                 if (dirty) changed++;
             if (changed == 0) return;
             if (!CanCopy && Time.unscaledTime - ownersSent < 0.2f) return; // the whole map goes up each time
-            if (changed > 24 || !CanCopy)
+            if (changed > 64 || !CanCopy)
             {
                 ownersSent = Time.unscaledTime;
                 owners.SetPixelData(land.Owner, 0);
@@ -334,10 +338,13 @@ namespace Wars
                 return;
             }
             const int size = LandGrid.Tile, across = LandGrid.W / LandGrid.Tile;
-            var pixels = new ushort[size * size];
-            for (int t = 0; t < land.DirtyTiles.Length; t++)
+            var pixels = squarePixels ??= new ushort[size * size];
+            // With wars all over the world only a few squares are sent at a time, so the game stays smooth.
+            for (int i = 0, sent = 0; i < land.DirtyTiles.Length && sent < 5; i++)
             {
+                int t = nextSquare = (nextSquare + 1) % land.DirtyTiles.Length;
                 if (!land.DirtyTiles[t]) continue;
+                sent++;
                 land.DirtyTiles[t] = false;
                 int left = t % across * size, bottom = t / across * size;
                 for (int y = 0; y < size; y++) System.Array.Copy(land.Owner, (bottom + y) * LandGrid.W + left, pixels, y * size, size);

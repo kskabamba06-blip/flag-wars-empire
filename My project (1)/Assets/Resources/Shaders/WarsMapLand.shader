@@ -45,7 +45,7 @@ Shader "Wars/MapLand"
                 float4 flag = tex2D(_MainTex, i.uv.xy);
                 float3 tint = lerp(_Color.rgb, lerp(_Color.rgb, flag.rgb, flag.a), _UseFlag);
                 float3 c = WarsLand(tint, i.uv.zw, lerp(0.34, 0.85, _UseFlag));
-                if (_WarsGlobe > 0.5) c = WarsGlobeLight(c, i.disc.xy, i.disc.z, 0);
+                if (_WarsGlobe > 0.5) c = WarsGlobeLight(c, i.disc.xy, i.disc.z, 0, 0, 0);
                 return float4(lerp(c, float3(1,1,1), _Glow), 1);
             }
             ENDCG

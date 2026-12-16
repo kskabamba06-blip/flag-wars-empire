@@ -96,7 +96,7 @@ namespace Wars
             "NZL:Maori Lands;AUS:Aboriginal Lands;PNG:Papua;LKA:Kandy;BRN:Brunei Sultanate;MYS:Malay Sultanates;NPL:Gorkha;BTN:Bhutan;GUY:Guiana;BLZ:Maya Lands;TWN:Taiwan;ZAF:Xhosa Lands;FLK:Falkland Islands;" +
             "FJI:Fiji;QAT:Qatar;BHR:Bahrain;ARE:Trucial Coast;KWT:Kuwait;URY:Charrua Lands;PRY:Guarani Lands;SGP:Temasek;HKG:Canton Islands";
 
-        public static readonly List<Era> Eras = new List<Era> { Of1683(), Of1812(), Of1914(), Of1939(), Of1941(), Of1945(), Of1962() };
+        public static readonly List<Era> Eras = new List<Era> { Of1683(), Of1812(), Of1914(), Of1939(), Of1941(), Of1945(), Of1962(), OfToday() };
 
         internal static Dictionary<string, string> Names(string text)
         {
@@ -444,5 +444,53 @@ namespace Wars
             .Add("CAN", "Canada", Dominion, 18.6, 170, 125, 78, "CAN")
             .Add("CUB", "Cuba", null, 7.3, 14, 200, 58, "CUB")
             .Add("CYP", "Cyprus", null, 0.6, 1.3, 5, 40, "CYP CYN");
+
+        // Only the armies are written here, in rough numbers. No war is on at the start.
+        private static Era OfToday() => new Era
+            {
+                Year = Cities.Today, Month = 1, Title = "The world today", PeopleShare = 1, MoneyPerMillion = 12000, Range = 999f,
+                About = "Today's borders, today's armies. What happens next is up to you.",
+                Friends = new[] { "USA GBR FRA DEU ITA CAN", "POL DEU", "GBR POL", "ESP PRT FRA", "BEL NLD LUX DEU", "NOR SWE FIN DNK", "GRC FRA", "TUR AZE", "USA JPN", "USA KOR", "USA AUS NZL", "RUS BLR", "CHN PRK", "CHN PAK", "SAU ARE KWT BHR", "SAU EGY", "BRA ARG", "EST LVA LTU POL" },
+            }
+            .Add("USA", "United States of America", null, 0, 0, 1300, 96, "")
+            .Add("CHN", "China", null, 0, 0, 2000, 86, "")
+            .Add("RUS", "Russia", null, 0, 0, 1300, 80, "")
+            .Add("IND", "India", null, 0, 0, 1450, 72, "")
+            .Add("PRK", "North Korea", null, 0, 0, 1200, 56, "")
+            .Add("KOR", "South Korea", null, 0, 0, 500, 78, "")
+            .Add("JPN", "Japan", null, 0, 0, 240, 78, "")
+            .Add("PAK", "Pakistan", null, 0, 0, 650, 64, "")
+            .Add("IRN", "Iran", null, 0, 0, 600, 60, "")
+            .Add("TUR", "Turkey", null, 0, 0, 400, 72, "")
+            .Add("UKR", "Ukraine", null, 0, 0, 800, 72, "")
+            .Add("EGY", "Egypt", null, 0, 0, 440, 64, "")
+            .Add("VNM", "Vietnam", null, 0, 0, 480, 60, "")
+            .Add("IDN", "Indonesia", null, 0, 0, 400, 58, "")
+            .Add("BRA", "Brazil", null, 0, 0, 360, 60, "")
+            .Add("GBR", "United Kingdom", null, 0, 0, 145, 82, "")
+            .Add("FRA", "France", null, 0, 0, 200, 82, "")
+            .Add("DEU", "Germany", null, 0, 0, 182, 76, "")
+            .Add("ITA", "Italy", null, 0, 0, 165, 70, "")
+            .Add("POL", "Poland", null, 0, 0, 210, 70, "")
+            .Add("ESP", "Spain", null, 0, 0, 120, 68, "")
+            .Add("GRC", "Greece", null, 0, 0, 140, 64, "")
+            .Add("ISR", "Israel", null, 0, 0, 170, 80, "")
+            .Add("SAU", "Saudi Arabia", null, 0, 0, 250, 62, "")
+            .Add("IRQ", "Iraq", null, 0, 0, 190, 50, "")
+            .Add("SYR", "Syria", null, 0, 0, 80, 40, "")
+            .Add("TWN", "Taiwan", null, 0, 0, 170, 70, "")
+            .Add("AUS", "Australia", null, 0, 0, 58, 76, "")
+            .Add("CAN", "Canada", null, 0, 0, 65, 72, "")
+            .Add("MEX", "Mexico", null, 0, 0, 220, 52, "")
+            .Add("COL", "Colombia", null, 0, 0, 260, 54, "")
+            .Add("ARG", "Argentina", null, 0, 0, 75, 50, "")
+            .Add("DZA", "Algeria", null, 0, 0, 130, 56, "")
+            .Add("MAR", "Morocco", null, 0, 0, 195, 55, "")
+            .Add("NGA", "Nigeria", null, 0, 0, 140, 46, "")
+            .Add("ETH", "Ethiopia", null, 0, 0, 160, 46, "")
+            .Add("ZAF", "South Africa", null, 0, 0, 70, 56, "")
+            .Add("THA", "Thailand", null, 0, 0, 360, 56, "")
+            .Add("MMR", "Myanmar", null, 0, 0, 200, 46, "")
+            .Add("KAZ", "Kazakhstan", null, 0, 0, 40, 48, "");
     }
 }

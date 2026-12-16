@@ -22,6 +22,12 @@ namespace Wars
         public readonly bool[] DirtyTiles = new bool[(W / Tile) * (H / Tile)];
         /// <summary>The same squares, for the story of the game (see Chronicle).</summary>
         public readonly bool[] NewTiles = new bool[(W / Tile) * (H / Tile)];
+        /// <summary>The same squares, for the next time the land is settled (see EditableMap.KeepBorders).</summary>
+        public readonly bool[] TouchedTiles = new bool[(W / Tile) * (H / Tile)];
+        /// <summary>The same squares and the ones west and south of them, for finding out who lives next to whom.</summary>
+        public readonly bool[] NeighbourTiles = new bool[(W / Tile) * (H / Tile)];
+        private readonly bool[] staleTiles = new bool[(W / Tile) * (H / Tile)];
+        private readonly ushort[][] tileOwners = new ushort[(W / Tile) * (H / Tile)][];
         /// <summary>Goes up when the pieces of land are drawn again.</summary>
         public int RegionVersion { get; private set; }
 
@@ -55,7 +61,10 @@ namespace Wars
         {
             Owner[cell] = nation;
             int tile = cell / W / Tile * (W / Tile) + cell % W / Tile;
-            DirtyTiles[tile] = NewTiles[tile] = true;
+            DirtyTiles[tile] = NewTiles[tile] = TouchedTiles[tile] = staleTiles[tile] = NeighbourTiles[tile] = true;
+            const int across = W / Tile;
+            NeighbourTiles[tile % across > 0 ? tile - 1 : tile + across - 1] = true;
+            if (tile >= across) NeighbourTiles[tile - across] = true;
         }
 
         /// <summary>Fills in every cell again from the map's countries, provinces and conquered land.</summary>
@@ -68,8 +77,34 @@ namespace Wars
 
         public void EverythingChanged()
         {
-            for (int i = 0; i < DirtyTiles.Length; i++) DirtyTiles[i] = NewTiles[i] = true;
+            for (int i = 0; i < DirtyTiles.Length; i++) DirtyTiles[i] = NewTiles[i] = TouchedTiles[i] = staleTiles[i] = NeighbourTiles[i] = true;
         }
+
+        private static bool[] seen;
+
+        /// <summary>The countries that hold land in one 256-cell square, so that nobody has to look at the whole world.</summary>
+        public ushort[] OwnersIn(int tile)
+        {
+            if (tileOwners[tile] != null && !staleTiles[tile]) return tileOwners[tile];
+            staleTiles[tile] = false;
+            seen ??= new bool[65536];
+            var found = new List<ushort>();
+            int first = FirstCell(tile), last = 0;
+            for (int y = 0; y < Tile; y++)
+                for (int cell = first + y * W, end = cell + Tile; cell < end; cell++)
+                {
+                    int o = Owner[cell];
+                    if (o == last || seen[o]) continue;
+                    last = o;
+                    seen[o] = true;
+                    if (o != 0) found.Add((ushort)o);
+                }
+            foreach (ushort o in found) seen[o] = false;
+            seen[0] = false;
+            return tileOwners[tile] = found.ToArray();
+        }
+
+        public static int FirstCell(int tile) => tile / (W / Tile) * Tile * W + tile % (W / Tile) * Tile;
 
         private bool SameRegions(EditableMap map)
         {

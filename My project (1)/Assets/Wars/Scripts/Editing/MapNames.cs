@@ -19,7 +19,9 @@ namespace Wars
         private struct Spot { public Vector2 Middle; public float Angle, Size; public string Name; }
 
         private EditableMap map;
-        private Font font;
+        private Font font, latin;
+        private FontStyle thick = FontStyle.Bold;
+        private int language;
         private Mesh mesh;
         private Material material;
         private RenderTexture letters;
@@ -28,6 +30,11 @@ namespace Wars
         private readonly List<MapNation> waiting = new List<MapNation>();
         private const int MostNames = 5; // for a country with land far apart
         private bool dirty;
+        private MapNation looking; // whose name is looked at now, a little in every frame
+        private IEnumerator<int> look;
+        private List<Spot> lookFound;
+        private bool written = true;
+        private float writeAt;
         private readonly HashSet<MapNation> quiet = new HashSet<MapNation>();
 
         public bool Visible { set { if (drawing != null) drawing.enabled = value; } }
@@ -35,7 +42,8 @@ namespace Wars
         public void Build(EditableMap source)
         {
             map = source;
-            font = Font.CreateDynamicFontFromOSFont(new[] { "Arial", "Roboto", "Helvetica", "Noto Sans" }, FontSize);
+            latin = Font.CreateDynamicFontFromOSFont(new[] { "Arial", "Roboto", "Helvetica", "Noto Sans" }, FontSize);
+            UseLanguage();
             Font.textureRebuilt += OnFontRebuilt;
             mesh = new Mesh { name = "Country names", indexFormat = IndexFormat.UInt32 };
             material = new Material(Shader.Find("Wars/MapText")) { name = "Country names" };
@@ -44,6 +52,16 @@ namespace Wars
             drawing.sharedMaterial = material;
             drawing.sortingOrder = 5;
         }
+
+        // Arabic names need another font.
+        private void UseLanguage()
+        {
+            language = Lang.Version;
+            font = Lang.RightToLeft ? Lang.ArabicFont(true) : latin;
+            thick = Lang.RightToLeft ? FontStyle.Normal : FontStyle.Bold;
+        }
+
+        private static string Shown(MapNation n) => Lang.Shape(Lang.T(n.Name));
 
         private void OnFontRebuilt(Font f)
         {
@@ -57,8 +75,16 @@ namespace Wars
             {
                 spots.Clear();
                 waiting.Clear();
+                look = null;
+                looking = null;
             }
-            foreach (var n in nations ?? map.Nations) spots[n] = FindSpots(n, map.Nations.IndexOf(n) + 1);
+            foreach (var n in nations ?? map.Nations)
+            {
+                var found = new List<Spot>();
+                foreach (int _ in FindSpots(n, map.Nations.IndexOf(n) + 1, found)) { }
+                spots[n] = found;
+                if (n == looking) { look = null; looking = null; }
+            }
             dirty = true;
         }
 
@@ -84,8 +110,9 @@ namespace Wars
         public void Hide(MapNation n)
         {
             waiting.Remove(n);
+            if (n == looking) { look = null; looking = null; }
             if (spots.TryGetValue(n, out var s) && s[0].Size <= 0f) return;
-            spots[n] = new List<Spot> { new Spot { Name = n.Name } };
+            spots[n] = new List<Spot> { new Spot { Name = Shown(n) } };
             dirty = true;
         }
 
@@ -94,51 +121,74 @@ namespace Wars
         {
             var changed = new List<MapNation>();
             foreach (var n in map.Nations)
-                if (!spots.TryGetValue(n, out var p) || p[0].Name != n.Name) changed.Add(n);
+                if (!spots.TryGetValue(n, out var p) || p[0].Name != Shown(n)) changed.Add(n);
             if (changed.Count > 0) Place(changed);
         }
 
         private void LateUpdate()
         {
             if (material == null) return;
+            if (language != Lang.Version)
+            {
+                UseLanguage();
+                Place();
+            }
             var cam = Camera.main;
             bool globe = Shader.GetGlobalFloat("_WarsGlobe") > 0.5f;
             if (cam != null)
                 material.SetFloat("_PixelsPerDegree", Screen.height / (2f * cam.orthographicSize) * (globe ? MapEditorView.GlobeRadius * Mathf.Deg2Rad : 1f));
-            if (waiting.Count > 0)
-            {
-                var next = waiting[0];
-                waiting.RemoveAt(0);
-                if (map.Nations.Contains(next)) Place(new[] { next });
-            }
+            LookOn();
             if (letters != null && !letters.IsCreated()) dirty = true;
             if (dirty) Write();
         }
 
+        // Looks for a new place for one name at a time, and never longer than a moment, so that the war goes on smoothly.
+        private void LookOn()
+        {
+            if (!written && Time.unscaledTime > writeAt) { written = true; dirty = true; }
+            if (look == null)
+            {
+                if (waiting.Count == 0) return;
+                looking = waiting[0];
+                waiting.RemoveAt(0);
+                int number = map.Nations.IndexOf(looking) + 1;
+                if (number == 0) { looking = null; return; }
+                lookFound = new List<Spot>();
+                look = FindSpots(looking, number, lookFound).GetEnumerator();
+            }
+            float until = Time.realtimeSinceStartup + 0.002f;
+            bool more = true;
+            while (more && Time.realtimeSinceStartup < until) more = look.MoveNext();
+            if (more) return;
+            spots[looking] = lookFound;
+            look = null;
+            looking = null;
+            if (written) writeAt = Time.unscaledTime + 0.5f; // some names together
+            written = false;
+        }
+
         // ---------- Where a name fits ----------
 
-        private List<Spot> FindSpots(MapNation n, int number)
+        // Stops for a moment after every small step.
+        private IEnumerable<int> FindSpots(MapNation n, int number, List<Spot> found)
         {
-            var found = new List<Spot>();
-            if (number <= 0 || string.IsNullOrWhiteSpace(n.Name) || n.Regions.Count == 0) { found.Add(new Spot { Name = n.Name }); return found; }
+            if (number <= 0 || string.IsNullOrWhiteSpace(n.Name) || n.Regions.Count == 0) { found.Add(new Spot { Name = Shown(n) }); yield break; }
             var areas = MapEditorView.Areas(n, MostNames, out int sure);
             for (int i = 0; i < areas.Count; i++)
             {
                 // The mainland and home always get a name, other land only when it is big.
                 if (i >= sure && areas[i].Box.width * areas[i].Box.height < 45f) continue;
-                var spot = FindSpot(n, number, areas[i], i < sure);
-                if (spot.Size > 0f) found.Add(spot);
+                foreach (int step in FindSpot(n, number, areas[i], i < sure, found)) yield return step;
             }
-            return found;
         }
 
         // Tries many spots and angles in this part of the country, and keeps the one where the name can be biggest.
-        private Spot FindSpot(MapNation n, int number, MapEditorView.LandGroup land, bool must)
+        private IEnumerable<int> FindSpot(MapNation n, int number, MapEditorView.LandGroup land, bool must, List<Spot> found)
         {
             Rect area = land.Box;
             var inside = new HashSet<MapRegion>(land.Regions);
-            var best = new Spot { Name = n.Name };
-            float shape = WidthOf(n.Name) / Capital; // how many times wider than tall
+            var best = new Spot { Name = Shown(n) };
+            float shape = WidthOf(best.Name) / Capital; // how many times wider than tall
             float most = Mathf.Max(area.width, area.height);
 
             var middles = new List<Vector2> { area.center };
@@ -160,10 +210,11 @@ namespace Wars
                         best.Middle = middle;
                         best.Angle = angle;
                     }
+                yield return 0;
             }
             if (best.Size <= 0f)
             {
-                if (!must) return best;
+                if (!must) yield break;
                 MapRegion biggest = null;
                 foreach (var r in land.Regions)
                     if (biggest == null || r.AreaKm2 > biggest.AreaKm2) biggest = r;
@@ -171,7 +222,7 @@ namespace Wars
                 best.Size = Mathf.Max(0.12f, most / shape * 0.8f); // tiny countries: a tiny name, seen when you zoom in
             }
             best.Size *= 0.92f;
-            return best;
+            found.Add(best);
         }
 
         private bool Fits(Vector2 middle, float angle, float size, float shape, int number)
@@ -191,10 +242,10 @@ namespace Wars
 
         private float WidthOf(string text)
         {
-            font.RequestCharactersInTexture(text, FontSize, FontStyle.Bold);
+            font.RequestCharactersInTexture(text, FontSize, thick);
             float width = 1f;
             foreach (char ch in text)
-                if (font.GetCharacterInfo(ch, out var info, FontSize, FontStyle.Bold)) width += info.advance;
+                if (font.GetCharacterInfo(ch, out var info, FontSize, thick)) width += info.advance;
             return width;
         }
 
@@ -204,7 +255,7 @@ namespace Wars
         {
             var all = new StringBuilder();
             foreach (var p in spots) all.Append(p.Value[0].Name);
-            font.RequestCharactersInTexture(all.ToString(), FontSize, FontStyle.Bold);
+            font.RequestCharactersInTexture(all.ToString(), FontSize, thick);
             dirty = false;
 
             var vertices = new List<Vector3>();
@@ -218,12 +269,13 @@ namespace Wars
                 foreach (var spot in pair.Value)
                 {
                     if (spot.Size <= 0f) continue;
+                    float wide = WidthOf(spot.Name);
                     for (int i = 0; i < 12; i++)
                     {
                         float a = i / 12f * Mathf.PI * 2f;
-                        WriteName(spot, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 0.13f, 0f, vertices, uvs, looks, triangles);
+                        WriteName(spot, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 0.1f, 0f, wide, vertices, uvs, looks, triangles);
                     }
-                    WriteName(spot, Vector2.zero, 1f, vertices, uvs, looks, triangles);
+                    WriteName(spot, Vector2.zero, 1f, wide, vertices, uvs, looks, triangles);
                 }
             }
             mesh.Clear();
@@ -235,14 +287,14 @@ namespace Wars
             CopyLetters();
         }
 
-        private void WriteName(Spot p, Vector2 shift, float white, List<Vector3> vertices, List<Vector2> uvs, List<Vector2> looks, List<int> triangles)
+        private void WriteName(Spot p, Vector2 shift, float white, float wide, List<Vector3> vertices, List<Vector2> uvs, List<Vector2> looks, List<int> triangles)
         {
             float unit = p.Size / Capital;
             float c = Mathf.Cos(p.Angle * Mathf.Deg2Rad), s = Mathf.Sin(p.Angle * Mathf.Deg2Rad);
-            float x = -WidthOf(p.Name) / 2f, y = -Capital / 2f;
+            float x = -wide / 2f, y = -Capital / 2f;
             foreach (char ch in p.Name)
             {
-                if (!font.GetCharacterInfo(ch, out var info, FontSize, FontStyle.Bold)) continue;
+                if (!font.GetCharacterInfo(ch, out var info, FontSize, thick)) continue;
                 int v = vertices.Count;
                 for (int k = 0; k < 4; k++)
                 {
@@ -285,7 +337,7 @@ namespace Wars
         {
             Font.textureRebuilt -= OnFontRebuilt;
             ForgetLetters();
-            foreach (var o in new Object[] { mesh, material, font })
+            foreach (var o in new Object[] { mesh, material, latin })
                 if (o != null) Destroy(o);
         }
     }

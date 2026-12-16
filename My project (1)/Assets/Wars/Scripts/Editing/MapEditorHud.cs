@@ -17,6 +17,8 @@ namespace Wars
 
         private MapEditor editor;
         private MapLabels labels;
+        /// <summary>Show the world in January, with snow.</summary>
+        public bool Winter;
         private Camera cam;
         private Window window;
         private SortBy sort;
@@ -64,7 +66,7 @@ namespace Wars
             if (editor.Map == null)
             {
                 var r = Panel(Ui.Middle(640f, 120f));
-                GUI.Label(new Rect(r.x + 20f, r.y + 20f, 600f, 80f), editor.Error ?? "Loading the world...", Ui.Text);
+                Ui.Label(new Rect(r.x + 20f, r.y + 20f, 600f, 80f), editor.Error ?? "Loading the world...", Ui.Text);
             }
             else
             {
@@ -119,12 +121,12 @@ namespace Wars
             }
             var name = new GUIStyle(Ui.Title) { fontSize = 20, wordWrap = false, normal = { textColor = Color.white } };
             var under = new GUIStyle(Ui.Small) { wordWrap = false, normal = { textColor = new Color(0.75f, 0.78f, 0.85f) } };
-            float wide = Mathf.Max(name.CalcSize(new GUIContent(title)).x, under.CalcSize(new GUIContent(small)).x);
+            float wide = Mathf.Max(Ui.Size(name, title).x, Ui.Size(under, small).x);
             var r = Panel(new Rect(20f, 20f, wide + 96f, 60f), Ui.Dark);
             if (n == null || !Ui.Flag(new Vector2(r.x + 42f, r.center.y), 28f, FlagLibrary.Get(n.Flag)))
                 Ui.Icon(new Rect(r.x + 26f, r.center.y - 15f, 30f, 30f), "globe", Color.white);
-            GUI.Label(new Rect(r.x + 78f, r.y + 7f, wide + 8f, 28f), title, name);
-            GUI.Label(new Rect(r.x + 78f, r.y + 32f, wide + 8f, 22f), small, under);
+            Ui.Label(new Rect(r.x + 78f, r.y + 7f, wide + 8f, 28f), title, name);
+            Ui.Label(new Rect(r.x + 78f, r.y + 32f, wide + 8f, 22f), small, under);
 
             float right = Ui.Width - 20f;
             if (editing && n != null) return; // the country panel is there
@@ -138,7 +140,7 @@ namespace Wars
             right -= 162f;
             if (r.Contains(Event.current.mousePosition)) Ui.Round(new Rect(r.x + 5f, r.y + 5f, r.width - 10f, r.height - 10f), new Color(1f, 1f, 1f, 0.12f));
             Ui.Icon(new Rect(r.x + 18f, r.center.y - 12f, 24f, 24f), icon, Color.white);
-            GUI.Label(new Rect(r.x + 52f, r.y + 11f, 96f, 26f), text, new GUIStyle(Ui.Text) { normal = { textColor = Color.white } });
+            Ui.Label(new Rect(r.x + 52f, r.y + 11f, 96f, 26f), text, new GUIStyle(Ui.Text) { normal = { textColor = Color.white } });
             return GUI.Button(r, GUIContent.none, GUIStyle.none);
         }
 
@@ -191,7 +193,7 @@ namespace Wars
             var r = Panel(new Rect(Ui.Width / 2f - 300f, Ui.Height - BarHeight - 100f, 600f, 70f));
             float x = r.x + 24f;
             if (Ui.Flag(new Vector2(x + 26f, r.center.y), 34f, FlagLibrary.Get(n.Flag))) x += 72f;
-            GUI.Label(new Rect(x, r.y, r.xMax - 250f - x, r.height), n.Name, new GUIStyle(Ui.Title) { alignment = TextAnchor.MiddleLeft, fontSize = 22, wordWrap = false, clipping = TextClipping.Clip });
+            Ui.Label(new Rect(x, r.y, r.xMax - 250f - x, r.height), n.Name, new GUIStyle(Ui.Title) { alignment = TextAnchor.MiddleLeft, fontSize = 22, wordWrap = false, clipping = TextClipping.Clip });
             x = r.xMax - 242f;
             if (Ui.BarButton(new Rect(x, r.y + 6f, 56f, 58f), "pencil", null, editing)) editing = !editing;
             if (Ui.BarButton(new Rect(x + 58f, r.y + 6f, 56f, 58f), "flag", null))
@@ -207,7 +209,7 @@ namespace Wars
                 if (!b.Contains(Event.current.mousePosition)) continue;
                 var tip = new Rect(b.center.x - 60f, r.y - 36f, 120f, 30f);
                 GUI.Box(tip, GUIContent.none, Ui.Dark);
-                GUI.Label(tip, new[] { "Edit", "Change flag", "Start a war", "Close" }[i], new GUIStyle(Ui.Centre) { fontSize = 15, normal = { textColor = Color.white }, hover = { textColor = Color.white } });
+                Ui.Label(tip, new[] { "Edit", "Change flag", "Start a war", "Close" }[i], new GUIStyle(Ui.Centre) { fontSize = 15, normal = { textColor = Color.white }, hover = { textColor = Color.white } });
             }
         }
 
@@ -235,14 +237,14 @@ namespace Wars
             {
                 var r = Panel(new Rect(x - 300f, Ui.Height - BarHeight - 194f, 600f, 164f));
                 Ui.Round(new Rect(r.x + 20f, r.y + 14f, 26f, 26f), editor.PaintColor);
-                GUI.Label(new Rect(r.x + 58f, r.y + 15f, 400f, 26f), "Pick a colour, then click countries to paint them.", Ui.Text);
+                Ui.Label(new Rect(r.x + 58f, r.y + 15f, 400f, 26f), "Pick a colour, then click countries to paint them.", Ui.Text);
                 if (Ui.Flat(new Rect(r.xMax - 52f, r.y + 8f, 40f, 40f), "close")) editor.UseTool(MapEditor.Tool.None);
                 editor.PaintColor = SwatchGrid(r.x + 126f, r.y + 60f, editor.PaintColor) ?? editor.PaintColor;
             }
             else if (text != null)
             {
                 var r = Panel(new Rect(x - 330f, Ui.Height - BarHeight - 92f, 660f, 60f));
-                GUI.Label(new Rect(r.x + 22f, r.y + 18f, 500f, 30f), text, Ui.Text);
+                Ui.Label(new Rect(r.x + 22f, r.y + 18f, 500f, 30f), text, Ui.Text);
                 if (Ui.IconButton(new Rect(r.xMax - 128f, r.y + 10f, 112f, 40f), "check", "Done", true)) editor.UseTool(MapEditor.Tool.None);
             }
             if (editor.HasCutStart && labels.OnScreen(cam, editor.CutStart, out Vector2 dot))
@@ -253,17 +255,18 @@ namespace Wars
         {
             if (Time.unscaledTime >= editor.MessageUntil) return;
             var style = new GUIStyle(Ui.Centre) { fontSize = 18, normal = { textColor = Color.white }, hover = { textColor = Color.white } };
-            float wide = style.CalcSize(new GUIContent(editor.Message)).x + 60f;
+            float wide = Ui.Size(style, editor.Message).x + 60f;
             var r = new Rect((Ui.Width - wide) / 2f, 92f, wide, 48f);
             GUI.Box(r, GUIContent.none, Ui.Dark);
-            GUI.Label(r, editor.Message, style);
+            Ui.Label(r, editor.Message, style);
         }
 
         // ---------- Settings and help ----------
 
         private void DrawSettings()
         {
-            var r = BigWindow("Settings", 560f, 600f);
+            var whole = BigWindow("Settings", 1060f, 80f + 6 * 66f + 24f);
+            var r = new Rect(whole.x, whole.y, 530f, whole.height);
             float y = r.y + 80f;
             var view = editor.View;
             bool flagMap = view.FlagMap, provinces = view.ShowProvinces, rivers = view.ShowRivers;
@@ -274,7 +277,12 @@ namespace Wars
             if (editor.Map.HasProvinces) Switch(r, ref y, "provinces", "Provinces (zoom in to see them)", ref provinces);
             if (view.HasRivers) Switch(r, ref y, "rivers", "Rivers", ref rivers);
             view.ShowRivers = rivers;
+            r.x += 530f;
+            y = r.y + 80f;
             Switch(r, ref y, "photo", "Realistic ground", ref EarthBackdrop.Real);
+            Switch(r, ref y, "city", "Big cities", ref labels.ShowCities);
+            Switch(r, ref y, "snow", "Winter", ref Winter);
+            Switch(r, ref y, "moon", "Night with city lights", ref EarthBackdrop.Night);
             if (flagMap == view.FlagMap && provinces == view.ShowProvinces) return;
             view.FlagMap = flagMap;
             view.ShowProvinces = provinces;
@@ -286,7 +294,7 @@ namespace Wars
             var row = new Rect(r.x + 24f, y, r.width - 48f, 60f);
             if (row.Contains(Event.current.mousePosition)) Ui.Round(row, new Color(0f, 0f, 0f, 0.05f));
             Ui.Icon(new Rect(row.x + 12f, row.center.y - 14f, 28f, 28f), icon, Ui.Ink);
-            GUI.Label(new Rect(row.x + 58f, row.y + 18f, 360f, 28f), text, Ui.Text);
+            Ui.Label(new Rect(row.x + 58f, row.y + 18f, 360f, 28f), text, Ui.Text);
             var track = new Rect(row.xMax - 72f, row.center.y - 15f, 58f, 30f);
             GUI.Box(track, GUIContent.none, on ? Ui.ButtonOn : Ui.Button);
             Ui.Icon(new Rect(on ? track.xMax - 27f : track.x + 4f, track.center.y - 11.5f, 23f, 23f), "dot", on ? Color.white : Ui.Soft);
@@ -312,7 +320,7 @@ namespace Wars
             foreach (string line in lines)
             {
                 Ui.Icon(new Rect(r.x + 32f, y + 4f, 14f, 14f), "dot", Ui.Accent);
-                GUI.Label(new Rect(r.x + 60f, y, r.width - 100f, 56f), line, Ui.Text);
+                Ui.Label(new Rect(r.x + 60f, y, r.width - 100f, 56f), line, Ui.Text);
                 y += 64f;
             }
         }
@@ -327,7 +335,7 @@ namespace Wars
             var r = Panel(new Rect(Ui.Width - 404f, 20f, 384f, high));
             float x = r.x + 18f, w = r.width - 36f, y = r.y + 14f;
 
-            GUI.Label(new Rect(x, y, w - 50f, 22f), "Country name", Ui.Small);
+            Ui.Label(new Rect(x, y, w - 50f, 22f), "Country name", Ui.Small);
             if (Ui.Flat(new Rect(r.xMax - 50f, r.y + 6f, 38f, 36f), "close"))
             {
                 editing = false;
@@ -337,7 +345,7 @@ namespace Wars
             n.Name = TextBox(new Rect(x, y, w, 38f), "name", n.Name, 40);
             y += 52f;
 
-            if (!Ui.Flag(new Vector2(x + 64f, y + 38f), 70f, FlagLibrary.Get(n.Flag))) GUI.Label(new Rect(x, y + 24f, 124f, 30f), "No flag", Ui.Text);
+            if (!Ui.Flag(new Vector2(x + 64f, y + 38f), 70f, FlagLibrary.Get(n.Flag))) Ui.Label(new Rect(x, y + 24f, 124f, 30f), "No flag", Ui.Text);
             if (Ui.IconButton(new Rect(x + 144f, y, w - 144f, 36f), "flag", "Change flag", true))
             {
                 Toggle(Window.Flags);
@@ -353,7 +361,7 @@ namespace Wars
             }
             y += 94f;
 
-            GUI.Label(new Rect(x, y, w, 22f), "Colour", Ui.Small);
+            Ui.Label(new Rect(x, y, w, 22f), "Colour", Ui.Small);
             y += 24f;
             Color? picked = SwatchGrid(x, y, n.Color);
             if (picked != null)
@@ -366,8 +374,8 @@ namespace Wars
             }
             y += 98f;
 
-            GUI.Label(new Rect(x, y, w / 2f, 22f), "People", Ui.Small);
-            GUI.Label(new Rect(x + w / 2f + 5f, y, w / 2f, 22f), "Economy (million $)", Ui.Small);
+            Ui.Label(new Rect(x, y, w / 2f, 22f), "People", Ui.Small);
+            Ui.Label(new Rect(x + w / 2f + 5f, y, w / 2f, 22f), "Economy (million $)", Ui.Small);
             y += 24f;
             n.Population = NumberBox(new Rect(x, y, w / 2f - 5f, 36f), "people", n.Population);
             n.GdpMillions = NumberBox(new Rect(x + w / 2f + 5f, y, w / 2f - 5f, 36f), "money", n.GdpMillions);
@@ -382,10 +390,10 @@ namespace Wars
             var region = editor.Region;
             if (region == null || region.Owner != n)
             {
-                GUI.Label(new Rect(x, y, w, 60f), "Click this country on the map to change one piece of its land.", Ui.Small);
+                Ui.Label(new Rect(x, y, w, 60f), "Click this country on the map to change one piece of its land.", Ui.Small);
                 return;
             }
-            GUI.Label(new Rect(x, y, w, 22f), map.HasProvinces ? "Province you clicked" : "Land you clicked", Ui.Small);
+            Ui.Label(new Rect(x, y, w, 22f), map.HasProvinces ? "Province you clicked" : "Land you clicked", Ui.Small);
             y += 26f;
             region.Name = TextBox(new Rect(x, y, w, 36f), "region", region.Name, 40);
             y += 46f;
@@ -465,7 +473,7 @@ namespace Wars
 
             // Make your own: three stripes.
             float x = r.x + 20f, y = r.y + 66f;
-            GUI.Label(new Rect(x, y, 600f, 26f), "Make a striped flag: click a stripe, then a colour", Ui.Text);
+            Ui.Label(new Rect(x, y, 600f, 26f), "Make a striped flag: click a stripe, then a colour", Ui.Text);
             for (int i = 0; i < 3; i++)
             {
                 var s = stripesStanding ? new Rect(x + i * 50f, y + 34f, 50f, 93f) : new Rect(x, y + 34f + i * 31f, 150f, 31f);
@@ -481,7 +489,7 @@ namespace Wars
 
             var choices = new List<string>(myFlags);
             choices.AddRange(FlagLibrary.Codes);
-            GUI.Label(new Rect(x, y, 600f, 26f), choices.Count > 0 ? "Or pick one" : "No flag pictures are installed yet.", Ui.Text);
+            Ui.Label(new Rect(x, y, 600f, 26f), choices.Count > 0 ? "Or pick one" : "No flag pictures are installed yet.", Ui.Text);
             if (Ui.IconButton(new Rect(r.xMax - 270f, y - 6f, 250f, 38f), "folder", "Add my own pictures"))
             {
                 Application.OpenURL(new Uri(FlagLibrary.MyFlagsFolder).AbsoluteUri);
@@ -522,7 +530,7 @@ namespace Wars
             float y = r.y + 64f, x = r.x + 20f;
             string[] names = { "Area", "People", "Economy", "Name" };
             for (int i = 0; i < names.Length; i++)
-                if (GUI.Button(new Rect(x + i * 128f, y, 120f, 36f), names[i], (int)sort == i ? Ui.ButtonOn : Ui.Button)) sort = (SortBy)i;
+                if (Ui.IconButton(new Rect(x + i * 128f, y, 120f, 36f), null, names[i], (int)sort == i)) sort = (SortBy)i;
             y += 48f;
 
             var list = new List<MapNation>(editor.Map.Nations);
@@ -544,12 +552,12 @@ namespace Wars
                 if (row.yMax < scroll.y || row.y > scroll.y + view.height) continue;
                 var n = list[i];
                 if (i % 2 == 0) Ui.Fill(row, new Color(0f, 0f, 0f, 0.05f));
-                GUI.Label(new Rect(8f, row.y, 50f, 34f), (i + 1) + ".", Ui.Row);
+                Ui.Label(new Rect(8f, row.y, 50f, 34f), (i + 1) + ".", Ui.Row);
                 Ui.Flag(new Vector2(84f, row.center.y), 22f, FlagLibrary.Get(n.Flag));
-                GUI.Label(new Rect(120f, row.y, 250f, 34f), n.Name, Ui.Row);
-                GUI.Label(new Rect(380f, row.y, 160f, 34f), areas[n].ToString("N0") + " km²", Ui.Row);
-                GUI.Label(new Rect(545f, row.y, 140f, 34f), Ui.Short(n.Population), Ui.Row);
-                GUI.Label(new Rect(690f, row.y, 160f, 34f), "$" + Ui.Short(n.GdpMillions * 1e6), Ui.Row);
+                Ui.Label(new Rect(120f, row.y, 250f, 34f), n.Name, Ui.Row);
+                Ui.Label(new Rect(380f, row.y, 160f, 34f), areas[n].ToString("N0") + " km²", Ui.Row);
+                Ui.Label(new Rect(545f, row.y, 140f, 34f), Ui.Short(n.Population), Ui.Row);
+                Ui.Label(new Rect(690f, row.y, 160f, 34f), "$" + Ui.Short(n.GdpMillions * 1e6), Ui.Row);
                 if (GUI.Button(row, GUIContent.none, GUIStyle.none))
                 {
                     window = Window.None;
@@ -566,7 +574,7 @@ namespace Wars
         {
             var r = BigWindow("My maps", 760f, Mathf.Min(700f, Ui.Height - 40f));
             float x = r.x + 20f, y = r.y + 70f, w = r.width - 40f;
-            GUI.Label(new Rect(x, y, w, 24f), "Map name", Ui.Small);
+            Ui.Label(new Rect(x, y, w, 24f), "Map name", Ui.Small);
             y += 26f;
             GUI.SetNextControlName("map");
             mapName = GUI.TextField(new Rect(x, y, w - 160f, 42f), mapName, 40, Ui.Field);
@@ -583,7 +591,7 @@ namespace Wars
                 window = Window.None;
             }
             y += 62f;
-            GUI.Label(new Rect(x, y, w, 26f), saves.Count > 0 ? "Open a saved map" : "You have no saved maps yet.", Ui.Text);
+            Ui.Label(new Rect(x, y, w, 26f), saves.Count > 0 ? "Open a saved map" : "You have no saved maps yet.", Ui.Text);
             y += 34f;
             scroll = GUI.BeginScrollView(new Rect(x, y, w, r.yMax - y - 16f), scroll, new Rect(0, 0, w - 20f, saves.Count * 48f));
             for (int i = 0; i < saves.Count; i++)
@@ -598,11 +606,12 @@ namespace Wars
 
         private void DrawYears()
         {
-            var r = BigWindow("Go to another year", 620f, 150f + History.Eras.Count * 58f);
-            GUI.Label(new Rect(r.x + 24f, r.y + 62f, r.width - 48f, 26f), "The whole map changes to the countries of that time.", Ui.Text);
+            var r = BigWindow("Go to another year", 620f, 92f + History.Eras.Count * 58f);
+            Ui.Label(new Rect(r.x + 24f, r.y + 62f, r.width - 48f, 26f), "The whole map changes to the countries of that time.", Ui.Text);
             for (int i = 0; i < History.Eras.Count; i++)
             {
                 var era = History.Eras[i];
+                if (era.IsToday) continue; // "Start again from the real world" does that
                 if (!Ui.IconButton(new Rect(r.x + 24f, r.y + 104f + i * 58f, r.width - 48f, 48f), "clock", era.Year + "   " + era.Title)) continue;
                 editor.GoTo(era);
                 window = Window.None;
@@ -613,7 +622,7 @@ namespace Wars
         {
             Panel(new Rect(0, 0, Ui.Width, Ui.Height), Ui.Shade);
             var r = Panel(Ui.Middle(width, height));
-            GUI.Label(new Rect(r.x + 24f, r.y + 20f, width - 120f, 36f), title, Ui.Title);
+            Ui.Label(new Rect(r.x + 24f, r.y + 20f, width - 120f, 36f), title, Ui.Title);
             if (Ui.Flat(new Rect(r.xMax - 60f, r.y + 14f, 44f, 44f), "close")) window = Window.None;
             return r;
         }

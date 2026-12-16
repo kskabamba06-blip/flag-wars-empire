@@ -39,11 +39,17 @@ Shader "Wars/Sea"
                     c = lerp(painted, earth.rgb * 1.5 + float3(0, 0.006, 0.016), _WarsPhoto);
                     // Slow, soft waves, only seen up close.
                     float near = saturate(1.2 - 14 * max(fwidth(i.lonLat.x), fwidth(i.lonLat.y)));
-                    float wave = WarsNoise(i.lonLat * 7 + _Time.y * 0.25) * WarsNoise(i.lonLat * 9 - _Time.y * 0.2);
-                    c = lerp(c, float3(0.014, 0.07, 0.12), 0.45 * _WarsPhoto);
-    c *= 1 + (wave - 0.25) * 0.5 * near;
+                    float2 w = i.lonLat;
+                    float wave = WarsNoise(w * 7 + _Time.y * 0.25) * WarsNoise(w * 9 - _Time.y * 0.2);
+                    c *= 1 + (wave - 0.25) * 0.4 * near;
+                    float3 info = tex2D(_WarsInfo, WarsEarthUv(i.lonLat)).rgb;
+                    c *= lerp(1, clamp(info.g * 2, 0.4, 1.6), 0.25);
+                    // The sea near the poles freezes in winter.
+                    float ice = WarsIceAt(i.lonLat);
+                    c = lerp(c, float3(0.6, 0.69, 0.78) * (0.8 + 0.3 * WarsNoise(w * 2.2) - 0.25 * step(0.93, 1 - abs(WarsNoise(w * 3.1) - WarsNoise(w * 3.7 + 9)))), ice * 0.85);
+                    if (_WarsGlobe < 0.5 && _WarsNight > 0.001) c = WarsDark(c, 0, _WarsNight);
                 }
-                if (_WarsGlobe > 0.5) c = WarsGlobeLight(c, i.disc.xy, i.disc.z, 0.06);
+                if (_WarsGlobe > 0.5) c = WarsGlobeLight(c, i.disc.xy, i.disc.z, 0.1, 0, WarsClouds(i.lonLat, i.disc.z));
                 return float4(c, 1);
             }
             ENDCG

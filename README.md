@@ -6,11 +6,14 @@
 
 ![Fighting a war](pictures/war.jpg)
 
-A single-player world map war game with three ways to play:
+A single-player world map war game with four ways to play:
 
-- **You Against the Bots**: go back to a historic year (1683, 1812, 1914, 1939, 1941, 1945 or 1962), lead any country, earn money, build, make allies and fight live wars.
+- **You Against the Bots**: go back to a historic year (1683, 1812, 1914, 1939, 1941, 1945 or 1962) or stay in the world of today, lead any country, earn money, build, make allies and fight live wars.
 - **Face the Legends**: lead the biggest rival of Khalid ibn al-Walid, Genghis Khan, Alexander the Great or Napoleon, and try to survive. This is very hard!
+- **What If?**: choose any country and watch it try to conquer the whole world by itself. The story is different every time.
 - **World Map Editor**: change the real world, or an old one, and watch live wars between any countries.
+
+The map has real mountains, lakes, sea floor, snow in winter and city lights at night. Mountains, winter and big cities slow armies down (but not in Face the Legends). The game speaks English and Arabic: press the language button on the start screen.
 
 You hear bombs, guns, cannons, rockets and ships in every war you look at (swords, arrows and catapults in the years before guns), with war music while you fight and calm music in peace. Two buttons at the bottom left turn the sounds and the music off.
 
@@ -105,10 +108,13 @@ The editor's land is 241 countries and territories in 4,594 provinces. "Take lan
 
 | File in `Assets/Resources` | From | Use |
 | --- | --- | --- |
-| `Earth/earth.jpg` | NASA Earth Observatory, Blue Marble: Next Generation (July 2004) | Free to use. Please credit "NASA Earth Observatory" |
+| `Earth/earth.jpg`, `Earth/sharp.jpg` | NASA Earth Observatory, Blue Marble: Next Generation with topography and bathymetry (July 2004) | Free to use. Please credit "NASA Earth Observatory" |
+| `Earth/info.jpg`, `Earth/infosharp.jpg` | Mountain shadows and heights made from NASA Earth Observatory / GEBCO maps, city lights from NASA Earth Observatory's Black Marble 2016, all put together by `Tools/make_earth.py` | Free to use. Please credit "NASA Earth Observatory" and "GEBCO" |
+| `Earth/lakes.png` | Natural Earth 1:10m lakes, converted by `Tools/make_earth.py` | Public domain |
 | `Flags/*.png` | flagcdn.com (Flagpedia) | Public domain |
 | `Maps/provinces.bytes` | Natural Earth 1:10m states and provinces, converted by `Tools/make_provinces.py` | Public domain |
 | `Maps/rivers.bytes` | Natural Earth 1:10m rivers and lake centerlines, converted by `Tools/make_rivers.py` | Public domain |
+| `Fonts/Cairo-*.ttf` | Cairo, the Arabic letters | SIL Open Font License, see `Fonts/Cairo-LICENSE.txt` |
 | `Sounds/*.ogg` | Made for this game by `Tools/make_sounds.py` (all sounds and both songs) | Part of this game |
 
 The game also works without the photo: it paints its own Earth when it starts.

@@ -18,12 +18,12 @@ namespace Wars
             public MeshRenderer Drawing;
         }
 
-        private static readonly Color Water = new Color(0.16f, 0.5f, 0.95f);
+        private static readonly Color Water = new Color(0.07f, 0.24f, 0.48f);
         private readonly Group[] groups =
         {
-            new Group { LastRank = 3, From = 0f, Full = 8f, Thin = 1f, Thick = 4.5f },
-            new Group { LastRank = 6, From = 12f, Full = 26f, Thin = 0.9f, Thick = 3.2f },
-            new Group { LastRank = 99, From = 30f, Full = 60f, Thin = 0.8f, Thick = 2.4f },
+            new Group { LastRank = 3, From = 0f, Full = 8f, Thin = 1f, Thick = 3.6f },
+            new Group { LastRank = 6, From = 12f, Full = 26f, Thin = 0.9f, Thick = 2.4f },
+            new Group { LastRank = 99, From = 30f, Full = 60f, Thin = 0.7f, Thick = 1.7f },
         };
 
         /// <summary>False when the rivers file is missing.</summary>

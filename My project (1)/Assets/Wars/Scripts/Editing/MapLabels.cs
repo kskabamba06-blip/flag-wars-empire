@@ -14,7 +14,7 @@ namespace Wars
     /// <summary>Small flags, capitals and province names drawn over the map editor's world. Bigger countries go first, and labels never overlap.</summary>
     public class MapLabels
     {
-        public bool ShowNames = true, ShowFlags, BallFlags;
+        public bool ShowNames = true, ShowFlags, BallFlags, ShowCities = true;
 
         private readonly IMapScreen editor;
         private readonly Dictionary<MapNation, Vector2> spots = new Dictionary<MapNation, Vector2>();
@@ -22,7 +22,11 @@ namespace Wars
         private readonly List<MapNation> bySize = new List<MapNation>();
         private readonly List<Rect> taken = new List<Rect>();
         private readonly Dictionary<Texture2D, Texture2D> balls = new Dictionary<Texture2D, Texture2D>();
-        private int builtShape = -1;
+        private int builtShape = -1, citiesOf = int.MinValue;
+        private List<City> cities;
+        private readonly Dictionary<string, float> widths = new Dictionary<string, float>(); // of the cities' names
+        private int widthsFor = -1;
+        private readonly Dictionary<MapNation, int> landSeen = new Dictionary<MapNation, int>();
 
         public MapLabels(IMapScreen owner) => editor = owner;
 
@@ -45,7 +49,39 @@ namespace Wars
             foreach (var n in bySize)
                 if (n != editor.Selected) DrawNation(cam, n, pixels, false);
 
+            if (ShowCities) DrawCities(cam, pixels);
             if (editor.Map.HasProvinces && editor.View.ShowProvinces && ShowNames && pixels > 60f) DrawProvinceNames(cam, pixels);
+        }
+
+        // The great cities show first, and smaller ones when you come closer.
+        private void DrawCities(Camera cam, float pixels)
+        {
+            if (citiesOf != editor.Map.Year)
+            {
+                citiesOf = editor.Map.Year;
+                cities = Cities.In(citiesOf);
+                EarthBackdrop.CityLights = EarthBackdrop.LightsIn(citiesOf);
+            }
+            foreach (var c in cities)
+            {
+                float from = c.Size == 3 ? 13f : c.Size == 2 ? 26f : 44f;
+                if (pixels < from || !OnScreen(cam, c.At, out Vector2 p)) continue;
+                float clear = Mathf.Clamp01((pixels - from) / (from * 0.3f) + 0.2f), dot = c.Size == 3 ? 9f : c.Size == 2 ? 7.5f : 6f;
+                string name = c.NameIn(citiesOf);
+                int letters = c.Size == 3 ? 14 : 12;
+                Ui.MapName.fontSize = letters;
+                if (widthsFor != Lang.Version) { widths.Clear(); widthsFor = Lang.Version; }
+                if (!widths.TryGetValue(name, out float wide)) widths[name] = wide = Ui.Size(Ui.MapName, name).x + 6f;
+                var r = new Rect(p.x - wide / 2f, p.y + dot * 0.5f, wide, letters + 6f);
+                var whole = new Rect(r.x, p.y - dot, wide, r.yMax - p.y + dot);
+                bool named = ShowNames && pixels > 22f;
+                if (!named) whole = new Rect(p.x - dot, p.y - dot, dot * 2f, dot * 2f); // from far away only a dot
+                if (IsTaken(whole)) continue;
+                taken.Add(whole);
+                Ui.Icon(new Rect(p.x - dot * 0.5f - 2f, p.y - dot * 0.5f - 2f, dot + 4f, dot + 4f), "dot", new Color(0.02f, 0.03f, 0.05f, 0.9f * clear));
+                Ui.Icon(new Rect(p.x - dot * 0.5f, p.y - dot * 0.5f, dot, dot), "dot", c.Size == 3 ? new Color(1f, 0.86f, 0.42f, clear) : new Color(1f, 1f, 1f, clear));
+                if (named) Ui.MapText(r, name, letters, clear);
+            }
         }
 
         private void DrawProvinceNames(Camera cam, float pixels)
@@ -55,7 +91,7 @@ namespace Wars
                 float width = region.Bounds.width * pixels;
                 if (width < 70f || region.Owner.Regions.Count < 2 || editor.View.Names.IsQuiet(region.Owner) || !OnScreen(cam, region.Center, out Vector2 p)) continue;
                 Ui.MapName.fontSize = 12;
-                var size = Ui.MapName.CalcSize(new GUIContent(region.Name));
+                var size = Ui.Size(Ui.MapName, region.Name);
                 var r = new Rect(p.x - size.x / 2f, p.y - size.y / 2f, size.x, size.y);
                 if (size.x > width * 1.2f || IsTaken(r)) continue;
                 taken.Add(r);
@@ -102,7 +138,9 @@ namespace Wars
         {
             gui = Vector2.zero;
             if (!editor.View.Project(lonLat, out Vector2 world)) return false;
-            Vector3 s = cam.WorldToScreenPoint(world);
+            Vector2 middle = cam.transform.position; // quicker than asking the camera, and there are hundreds of these
+            float scale = Screen.height / (2f * cam.orthographicSize);
+            var s = new Vector2(Screen.width / 2f + (world.x - middle.x) * scale, Screen.height / 2f + (world.y - middle.y) * scale);
             gui = new Vector2(s.x / Ui.Scale, (Screen.height - s.y) / Ui.Scale);
             return gui.x > -60f && gui.y > 0f && gui.x < Ui.Width + 60f && gui.y < Ui.Height + 40f;
         }
@@ -112,14 +150,16 @@ namespace Wars
         {
             if (builtShape == editor.Map.ShapeVersion) return;
             builtShape = editor.Map.ShapeVersion;
-            spots.Clear();
-            mainAreas.Clear();
             bySize.Clear();
             foreach (var n in editor.Map.Nations)
             {
+                bySize.Add(n);
+                int land = n.Regions.Count; // in a war most countries still hold the same land as a moment ago
+                foreach (var region in n.Regions) land = unchecked(land + region.GetHashCode() * 31);
+                if (landSeen.TryGetValue(n, out int before) && before == land && spots.ContainsKey(n)) continue;
+                landSeen[n] = land;
                 var area = MapEditorView.MainArea(n);
                 mainAreas[n] = area;
-                bySize.Add(n);
 
                 Vector2 sum = Vector2.zero;
                 float total = 0f;

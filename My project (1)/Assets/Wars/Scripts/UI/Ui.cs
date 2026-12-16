@@ -37,22 +37,22 @@ namespace Wars
             round = Box(Rounded(6f, Color.white, Color.white, Color.white));
             underButton = Box(Rounded(20f, new Color(0f, 0f, 0f, 0.16f), new Color(0f, 0f, 0f, 0.16f), new Color(0f, 0f, 0f, 0.08f)));
 
-            Title = Label(25, FontStyle.Bold, Ink);
-            Text = Label(17, FontStyle.Normal, Ink);
+            Title = Words(25, FontStyle.Bold, Ink);
+            Text = Words(17, FontStyle.Normal, Ink);
             Text.wordWrap = true;
-            Small = Label(14, FontStyle.Normal, Soft);
+            Small = Words(14, FontStyle.Normal, Soft);
             Small.wordWrap = true;
-            Big = Label(84, FontStyle.Bold, Ink);
+            Big = Words(84, FontStyle.Bold, Ink);
             Big.alignment = TextAnchor.MiddleCenter;
-            MapName = Label(16, FontStyle.Bold, Ink);
+            MapName = Words(16, FontStyle.Bold, Ink);
             MapName.alignment = TextAnchor.MiddleCenter;
             MapName.padding = new RectOffset();
             MapName.clipping = TextClipping.Overflow;
-            Centre = Label(17, FontStyle.Normal, Ink);
+            Centre = Words(17, FontStyle.Normal, Ink);
             Centre.alignment = TextAnchor.MiddleCenter;
-            SmallCentre = Label(14, FontStyle.Normal, Soft);
+            SmallCentre = Words(14, FontStyle.Normal, Soft);
             SmallCentre.alignment = TextAnchor.MiddleCenter;
-            Row = Label(16, FontStyle.Normal, Ink);
+            Row = Words(16, FontStyle.Normal, Ink);
             Row.alignment = TextAnchor.MiddleLeft;
             Row.clipping = TextClipping.Clip;
 
@@ -70,6 +70,112 @@ namespace Wars
                 state.background = state == Field.focused || state == Field.onFocused ? typing : field;
                 state.textColor = Ink;
             }
+        }
+
+        // ---------- Words, in the player's language ----------
+
+        private class Lines { public string[] Text; public float Width; }
+
+        private static readonly Dictionary<(string, int, bool, int), Lines> broken = new Dictionary<(string, int, bool, int), Lines>();
+
+        /// <summary>Like GUI.Label, but it translates the words first, and Arabic is drawn from right to left.</summary>
+        public static void Label(Rect r, string text, GUIStyle style)
+        {
+            text = Lang.T(text);
+            if (!Lang.IsArabic(text)) { GUI.Label(r, text, style); return; }
+            if (Event.current.type != EventType.Repaint) return;
+
+            var lines = Break(text, style, style.wordWrap ? r.width : 0f);
+            float step = Step(style);
+            int across = (int)style.alignment % 3, down = (int)style.alignment / 3; // 0 = left or top, 1 = middle, 2 = right or bottom
+            float inside = r.height - (down == 1 ? 0f : style.padding.vertical);
+            float y = r.y + (down == 1 ? 0f : style.padding.top) + (inside - step * lines.Text.Length) * down / 2f;
+            // Text that starts on the left stays there, next to its icon, but its lines begin on the right of each other.
+            float width = across == 0 ? lines.Width : r.width;
+
+            var font = style.font;
+            var thick = style.fontStyle;
+            var anchor = style.alignment;
+            var clipping = style.clipping;
+            bool wrap = style.wordWrap;
+            Arabic(style);
+            style.alignment = across == 1 ? TextAnchor.MiddleCenter : TextAnchor.MiddleRight;
+            style.clipping = TextClipping.Overflow; // the font is tall, but there is almost nothing in its top and bottom
+            foreach (string line in lines.Text)
+            {
+                GUI.Label(new Rect(r.x, y, width, step), line, style);
+                y += step;
+            }
+            style.font = font;
+            style.fontStyle = thick;
+            style.alignment = anchor;
+            style.clipping = clipping;
+            style.wordWrap = wrap;
+        }
+
+        /// <summary>How big these words are in the player's language, on one line.</summary>
+        public static Vector2 Size(GUIStyle style, string text)
+        {
+            text = Lang.T(text);
+            if (!Lang.IsArabic(text)) return style.CalcSize(new GUIContent(text));
+            return new Vector2(Break(text, style, 0f).Width, Step(style) + style.padding.vertical);
+        }
+
+        /// <summary>How high these words are in the player's language, when they get this much room.</summary>
+        public static float HeightOf(GUIStyle style, string text, float width)
+        {
+            text = Lang.T(text);
+            if (!Lang.IsArabic(text)) return style.CalcHeight(new GUIContent(text), width);
+            return Break(text, style, style.wordWrap ? width : 0f).Text.Length * Step(style) + style.padding.vertical;
+        }
+
+        private static float Step(GUIStyle style) => Mathf.Round(style.fontSize * 1.3f);
+
+        private static void Arabic(GUIStyle style)
+        {
+            style.font = Lang.ArabicFont(style.fontStyle == FontStyle.Bold);
+            style.fontStyle = FontStyle.Normal;
+            style.wordWrap = false;
+        }
+
+        // The line breaks are made here, because the first words of Arabic are on the right of the first line. No room given = one line.
+        private static Lines Break(string text, GUIStyle style, float room)
+        {
+            var key = (text, style.fontSize, style.fontStyle == FontStyle.Bold, (int)room);
+            if (broken.TryGetValue(key, out var known)) return known;
+            if (broken.Count > 1000) broken.Clear();
+
+            var font = style.font;
+            var thick = style.fontStyle;
+            bool wrap = style.wordWrap;
+            Arabic(style);
+            float WidthOf(string line) => style.CalcSize(new GUIContent(Lang.Shape(line))).x;
+            var made = new List<string>();
+            foreach (string part in text.Split('\n'))
+            {
+                string line = "";
+                foreach (string word in part.Split(' '))
+                {
+                    string longer = line == "" ? word : line + " " + word;
+                    if (room > 0f && line != "" && WidthOf(longer) > room)
+                    {
+                        made.Add(line);
+                        line = word;
+                    }
+                    else line = longer;
+                }
+                made.Add(line);
+            }
+            var lines = new Lines { Text = new string[made.Count] };
+            for (int i = 0; i < made.Count; i++)
+            {
+                lines.Width = Mathf.Max(lines.Width, WidthOf(made[i]));
+                lines.Text[i] = Lang.Shape(made[i]);
+            }
+            style.font = font;
+            style.fontStyle = thick;
+            style.wordWrap = wrap;
+            return broken[key] = lines;
         }
 
         // ---------- Windows that always fit ----------
@@ -108,7 +214,7 @@ namespace Wars
 
             float size = Mathf.Min(24f, r.height * 0.6f);
             var style = on ? ButtonOn : Button;
-            float textWidth = string.IsNullOrEmpty(text) ? 0f : style.CalcSize(new GUIContent(text)).x - style.padding.horizontal;
+            float textWidth = string.IsNullOrEmpty(text) ? 0f : Ui.Size(style, text).x - style.padding.horizontal;
             bool hasIcon = !string.IsNullOrEmpty(icon);
             float total = textWidth + (hasIcon ? size : 0f) + (hasIcon && textWidth > 0f ? 10f : 0f);
             float x = r.center.x - total / 2f;
@@ -153,7 +259,7 @@ namespace Wars
         {
             MapName.fontSize = size;
             MapName.normal.textColor = MapName.hover.textColor = color;
-            GUI.Label(r, text, MapName);
+            Ui.Label(r, text, MapName);
         }
 
         // ---------- On the map ----------
@@ -164,13 +270,21 @@ namespace Wars
             MapName.fontSize = size;
             MapName.normal.textColor = MapName.hover.textColor = new Color(0.02f, 0.04f, 0.08f, 0.8f * alpha);
             float d = size >= 20 ? 1.8f : 1.2f;
-            GUI.Label(new Rect(r.x - d, r.y, r.width, r.height), text, MapName);
-            GUI.Label(new Rect(r.x + d, r.y, r.width, r.height), text, MapName);
-            GUI.Label(new Rect(r.x, r.y - d, r.width, r.height), text, MapName);
-            GUI.Label(new Rect(r.x, r.y + d, r.width, r.height), text, MapName);
+            if (size < 16) // there are many small ones, and two dark copies are enough for them
+            {
+                Ui.Label(new Rect(r.x - 1f, r.y - 0.8f, r.width, r.height), text, MapName);
+                Ui.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), text, MapName);
+            }
+            else
+            {
+                Ui.Label(new Rect(r.x - d, r.y, r.width, r.height), text, MapName);
+                Ui.Label(new Rect(r.x + d, r.y, r.width, r.height), text, MapName);
+                Ui.Label(new Rect(r.x, r.y - d, r.width, r.height), text, MapName);
+                Ui.Label(new Rect(r.x, r.y + d, r.width, r.height), text, MapName);
+            }
             Color inside = color ?? Color.white;
             MapName.normal.textColor = MapName.hover.textColor = new Color(inside.r, inside.g, inside.b, alpha);
-            GUI.Label(r, text, MapName);
+            Ui.Label(r, text, MapName);
         }
 
         /// <summary>A flag with a soft shadow and a thin light edge, keeping its shape. False when there is no picture.</summary>
@@ -213,7 +327,7 @@ namespace Wars
             return n.ToString("N0", CultureInfo.InvariantCulture);
         }
 
-        private static GUIStyle Label(int size, FontStyle font, Color color) =>
+        private static GUIStyle Words(int size, FontStyle font, Color color) =>
             new GUIStyle(GUI.skin.label) { fontSize = size, fontStyle = font, normal = { textColor = color }, hover = { textColor = color } };
 
         private static GUIStyle Box(Texture2D background) =>

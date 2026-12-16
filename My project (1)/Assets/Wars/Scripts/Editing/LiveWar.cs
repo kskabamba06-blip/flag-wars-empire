@@ -28,6 +28,7 @@ namespace Wars
         public int Cells, StartCells, CoreCells, StartCore;
         public bool Out;
         internal float NextMissile, NextLanding;
+        internal float Hardy;            // used to the cold: 1 = its home is full of snow every winter
         internal readonly List<int> Places = new List<int>(), Coast = new List<int>(), Edge = new List<int>(); // some of its cells
         internal Fighter LastEnemy;
         internal Rect Home;              // most of its armies fight here, not in a colony far away
@@ -91,11 +92,22 @@ namespace Wars
         public bool Old;
         /// <summary>A place costs both sides about the same number of soldiers, also when one army is spread over a much bigger country.</summary>
         public bool Even;
+        /// <summary>The part of the year, 0 = the start of January. Less than 0 = it is never winter.</summary>
+        public float Season = -1f;
+        /// <summary>Mountains, snow and big cities make it hard to move forward.</summary>
+        public bool Terrain = true;
+        /// <summary>Cities that changed hands since somebody last looked. The oldest come first.</summary>
+        public readonly List<(City city, Fighter from, Fighter by)> Taken = new List<(City, Fighter, Fighter)>();
 
+        private class Held { public City City; public int Cell, Owner, Next; public float Since; }
+        private readonly List<Held> cities = new List<Held>();
+        private readonly Dictionary<int, Held> guarded = new Dictionary<int, Held>(); // the land around each city
+        private float nextCities;
         private readonly LandGrid grid;
         private readonly System.Random random;
         private readonly List<int> front = new List<int>();
-        private readonly bool[] inFront = new bool[LandGrid.W * LandGrid.H];
+        private bool[] inFront = spare.Count > 0 ? spare.Pop() : new bool[LandGrid.W * LandGrid.H];
+        private static readonly Stack<bool[]> spare = new Stack<bool[]>(); // big, so the next war uses it again
         private readonly Fighter[] byNumber = new Fighter[65536];
         private readonly List<(int cell, float until)> camps = new List<(int, float)>(); // new landings that are not cut off yet
         private float nextTidy;
@@ -105,6 +117,16 @@ namespace Wars
         {
             grid = land;
             random = seed == 0 ? new System.Random() : new System.Random(seed);
+        }
+
+        /// <summary>The war is over and nobody will play it on.</summary>
+        public void Close()
+        {
+            if (inFront == null) return;
+            foreach (int cell in front) inFront[cell] = false;
+            front.Clear();
+            if (spare.Count < 8) spare.Push(inFront);
+            inFront = null;
         }
 
         public Fighter Find(MapNation n) => Fighters.Find(f => f.Nation == n);
@@ -151,6 +173,53 @@ namespace Wars
             foreach (var f in Fighters) MakeUnits(f);
         }
 
+        /// <summary>The big cities of this year stand on the map, and it is news when one is taken.</summary>
+        public void WithCities(int year)
+        {
+            cities.Clear();
+            guarded.Clear();
+            foreach (var city in Cities.In(year))
+            {
+                int cell = LandGrid.CellAt(city.At);
+                for (int i = 0; grid.Owner[cell] == 0 && i < 24; i++) // a harbour may lie just in the sea
+                    cell = LandGrid.Step(LandGrid.CellAt(city.At), Around[i % 8].x * (1 + i / 8), Around[i % 8].y * (1 + i / 8));
+                if (grid.Owner[cell] == 0) continue;
+                var held = new Held { City = city, Cell = cell, Owner = grid.Owner[cell] };
+                cities.Add(held);
+                int wide = 1 + (int)(city.Size * 1.5f);
+                for (int y = -wide; y <= wide; y++)
+                    for (int x = -wide; x <= wide; x++)
+                        if (x * x + y * y <= wide * wide + 1) guarded.TryAdd(LandGrid.Step(cell, x, y), held); // the biggest city comes first
+            }
+        }
+
+        private void LookAtCities()
+        {
+            nextCities = Clock + 0.5f;
+            foreach (var c in cities)
+            {
+                int now = grid.Owner[c.Cell];
+                if (now == c.Owner) { c.Next = 0; continue; }
+                if (now != c.Next) { c.Next = now; c.Since = Clock; }
+                if (Clock - c.Since < 4f) continue; // it must hold the city for a while
+                var from = byNumber[c.Owner];
+                var by = byNumber[now];
+                c.Owner = now;
+                if (by == null || from == null || from.Out || from.Side == by.Side) continue;
+                Taken.Add((c.City, from, by));
+            }
+        }
+
+        // How hard it is to take this place: mountains, deep snow and big cities. 0 = open land in summer.
+        private float Hard(int cell, Fighter attacker)
+        {
+            Vector2 at = LandGrid.LonLat(cell);
+            float hard = 1.3f * Ground.Mountain(at) + SnowFor(attacker, at);
+            return guarded.TryGetValue(cell, out var c) && c.Owner != attacker.Number ? hard + 0.45f * c.City.Size : hard;
+        }
+
+        private float SnowFor(Fighter f, Vector2 at) => Season < 0f ? 0f : Ground.Snow(at, Season) * (1f - 0.75f * f.Hardy);
+
         // Finds the land, coast and edges of these countries.
         private void CountLand(List<Fighter> of)
         {
@@ -158,8 +227,12 @@ namespace Wars
             foreach (var f in of) count[f.Number] = true;
             var owner = grid.Owner;
             const int w = LandGrid.W, h = LandGrid.H;
-            for (int y = 0, cell = 0; y < h; y++)
-                for (int x = 0; x < w; x++, cell++)
+            for (int tile = 0; tile < grid.DirtyTiles.Length; tile++)
+            {
+                if (!Array.Exists(grid.OwnersIn(tile), o => count[o])) continue;
+                int first = LandGrid.FirstCell(tile), left = first % w, bottom = first / w;
+                for (int y = bottom; y < bottom + LandGrid.Tile; y++)
+                for (int x = left, cell = y * w + left; x < left + LandGrid.Tile; x++, cell++)
                 {
                     int number = owner[cell];
                     if (number == 0 || !count[number]) continue;
@@ -179,6 +252,7 @@ namespace Wars
                     AddFront(north);
                     AddFront(south);
                 }
+            }
         }
 
         /// <summary>Another country joins a war that has already started.</summary>
@@ -275,7 +349,7 @@ namespace Wars
         /// <summary>Plays the war on by some seconds (already multiplied by the speed button).</summary>
         public void Play(float seconds)
         {
-            if (!Started) return;
+            if (!Started || inFront == null) return;
             if (joining.Count > 0) CountJoined();
             for (seconds = Mathf.Min(seconds, 2f); seconds > 0f && Winner < 0; seconds -= 0.1f) Step(Mathf.Min(0.1f, seconds));
         }
@@ -306,6 +380,7 @@ namespace Wars
             MoveShots(dt);
             MoveUnits(dt);
             if (Clock > nextTidy) CloseHoles();
+            if (Clock > nextCities) LookAtCities();
             for (int i = Blasts.Count - 1; i >= 0; i--)
                 if ((Blasts[i].Age += dt) > 1.6f) Blasts.RemoveAt(i);
 
@@ -359,6 +434,7 @@ namespace Wars
             var d = Styles[(int)defender.Strategy];
             float stand = Will(defender, cell);
             float better = (float)Math.Log(attacker.Power * a.attack / (guard * d.defence * stand)) * 0.8f;
+            if (Terrain) better -= Hard(cell, attacker);
             if (attacker.Heart >= 0) better -= Mathf.Max(0f, FromHeart(attacker, cell) - attacker.Reach) * 0.5f;
             // Each stretch of the front has its own luck for a while, so pockets form.
             float luck = (Noise(cell % LandGrid.W * 0.045f, cell / LandGrid.W * 0.045f + Clock * 0.06f) - 0.5f) * 4.5f;
@@ -401,6 +477,7 @@ namespace Wars
             double lost = from.Active / Math.Max(20, from.Cells) * 0.3;
             if (Even) lost = Math.Min(from.Active * 0.001, Math.Sqrt(lost * by.Active / Math.Max(20, by.Cells) * 0.3));
             Lose(from, lost);
+            if (Terrain) lost *= 1f + 0.8f * SnowFor(by, LandGrid.LonLat(cell)); // the cold kills too
             Lose(by, Even ? Math.Min(lost * 0.6, by.Active * 0.001) : Math.Min(lost * 0.6, by.Active / Math.Max(20, by.Cells) * 0.5));
         }
 
@@ -459,8 +536,13 @@ namespace Wars
             f.LastEnemy = to;
             if (to != null)
             {
-                for (int cell = 0; cell < grid.Owner.Length; cell++)
-                    if (grid.Owner[cell] == f.Number) Take(cell, to, false);
+                for (int tile = 0; tile < grid.DirtyTiles.Length; tile++)
+                {
+                    if (Array.IndexOf(grid.OwnersIn(tile), f.Number) < 0) continue;
+                    for (int y = 0, first = LandGrid.FirstCell(tile); y < LandGrid.Tile; y++)
+                        for (int cell = first + y * LandGrid.W, end = cell + LandGrid.Tile; cell < end; cell++)
+                            if (grid.Owner[cell] == f.Number) Take(cell, to, false);
+                }
                 News.Add(f.Nation.Name + " surrendered to " + to.Nation.Name + ".");
             }
             Units.RemoveAll(u => u.Of == f);
@@ -638,6 +720,7 @@ namespace Wars
         {
             Rect home = MapEditorView.HomeArea(f.Nation);
             f.Home = new Rect(home.x - 2f, home.y - 2f, home.width + 4f, home.height + 4f);
+            f.Hardy = Ground.Snow(home.center, home.center.y < 0f ? 0.57f : 0.07f);
             int n = Mathf.Clamp(Mathf.RoundToInt(8 + (float)f.Active / 12000f), 8, Fighters.Count > 4 ? 18 : 26);
             for (int i = 0; i < n; i++)
             {

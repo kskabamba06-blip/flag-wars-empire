@@ -27,6 +27,8 @@ namespace Wars
         /// <summary>Before guns: the armies fight with swords, bows and catapults.</summary>
         public bool Old;
         public string Title, About;
+        /// <summary>The world of today: the map already knows its borders, people and money.</summary>
+        public bool IsToday => Year == Cities.Today;
         /// <summary>The world's people then, as a part of today's.</summary>
         public double PeopleShare;
         /// <summary>Millions of money a year for each million people, where nothing better is known.</summary>

@@ -282,7 +282,9 @@ namespace Wars
         // While big words are on the picture, the names on the map make room for them.
         private void LateUpdate()
         {
-            if (IsOpen) view.Names.Visible = time > Intro - 0.2f && time < starts[story.Moments.Count] + 0.25f;
+            if (!IsOpen) return;
+            EarthBackdrop.Season = Mathf.Repeat((game.Era.Month - 0.5f + MonthAt(time)) / 12f, 1f);
+            view.Names.Visible = time > Intro - 0.2f && time < starts[story.Moments.Count] + 0.25f;
         }
 
         private void GoTo(float seconds)
@@ -529,7 +531,7 @@ namespace Wars
         private static int Fit(string text, int size, float width)
         {
             Ui.MapName.fontSize = size;
-            float wide = Ui.MapName.CalcSize(new GUIContent(text)).x;
+            float wide = Ui.Size(Ui.MapName, text).x;
             return wide <= width - 40f ? size : Mathf.Max(12, Mathf.FloorToInt(size * (width - 40f) / wide));
         }
 
@@ -577,7 +579,7 @@ namespace Wars
             var white = new GUIStyle(Ui.Text) { fontSize = 17, alignment = TextAnchor.MiddleCenter, wordWrap = true, normal = { textColor = Color.white }, hover = { textColor = Color.white } };
             if (saving != null)
             {
-                GUI.Label(new Rect(Ui.Width / 2f - 330f, y, 430f, 52f), "Making your video: " + Mathf.RoundToInt(time / length * 100f) + "%" + (saver != null && saver.RealTime ? ". Please keep this page open." : ""), white);
+                Ui.Label(new Rect(Ui.Width / 2f - 330f, y, 430f, 52f), "Making your video: " + Mathf.RoundToInt(time / length * 100f) + "%" + (saver != null && saver.RealTime ? ". Please keep this page open." : ""), white);
                 if (Ui.IconButton(new Rect(Ui.Width / 2f + 130f, y, 160f, 52f), "close", "Stop")) { StopSaving(); playing = false; }
                 return;
             }
@@ -611,7 +613,7 @@ namespace Wars
             float wide = Mathf.Min(760f, Ui.Width - 40f);
             var r = new Rect((Ui.Width - wide) / 2f, Ui.Height - Strip - 92f, wide, 80f);
             GUI.Box(r, GUIContent.none, Ui.Dark);
-            GUI.Label(new Rect(r.x + 20f, r.y + 8f, wide - (folder ? 230f : 40f), 64f), note, white);
+            Ui.Label(new Rect(r.x + 20f, r.y + 8f, wide - (folder ? 230f : 40f), 64f), note, white);
             if (folder && Ui.IconButton(new Rect(r.xMax - 200f, r.y + 14f, 180f, 52f), "folder", "Open folder", true)) Application.OpenURL("file:///" + saved.Folder.Replace('\\', '/'));
         }
     }
