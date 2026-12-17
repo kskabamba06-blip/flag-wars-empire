@@ -310,6 +310,13 @@ namespace Wars
         }
 
         /// <summary>A filled box with rounded corners.</summary>
+        /// <summary>Colours that must look exactly right. A browser draws them lighter than Windows does, so there they are made darker first.</summary>
+#if UNITY_WEBGL && !UNITY_EDITOR
+        public static Color Exact(Color c) => c.linear;
+#else
+        public static Color Exact(Color c) => c;
+#endif
+
         public static void Round(Rect r, Color color)
         {
             if (Event.current.type != EventType.Repaint) return;

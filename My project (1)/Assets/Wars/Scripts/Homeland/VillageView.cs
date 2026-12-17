@@ -73,8 +73,8 @@ namespace Wars
             if (day < 1f)
             {
                 var sun = new Vector2(r.x + r.width * (0.1f + 0.8f * day), r.y + r.height * (0.26f - 0.2f * Mathf.Sin(day * Mathf.PI)));
-                Ui.Icon(new Rect(sun.x - 90f, sun.y - 90f, 180f, 180f), "glow", new Color(1f, 0.93f, 0.6f, 0.7f));
-                Ui.Icon(new Rect(sun.x - 24f, sun.y - 24f, 48f, 48f), "dot", new Color(1f, 0.96f, 0.75f));
+                Ui.Icon(new Rect(sun.x - 90f, sun.y - 90f, 180f, 180f), "glow", Ui.Exact(new Color(1f, 0.93f, 0.6f, 0.7f)));
+                Ui.Icon(new Rect(sun.x - 24f, sun.y - 24f, 48f, 48f), "dot", Ui.Exact(new Color(1f, 0.96f, 0.75f)));
             }
             for (int i = 0; i < 5; i++)
             {
@@ -95,19 +95,19 @@ namespace Wars
 
             if (dark > 0.02f)
             {
-                Ui.Fill(r, new Color(0.03f, 0.05f, 0.2f, 0.5f * dark));
+                Ui.Fill(r, Ui.Exact(new Color(0.03f, 0.05f, 0.2f, 0.5f * dark)));
                 if (home.Knows("Lamp"))
                     foreach (var t in things)
                         if (t.Place == 0 || t.Place > 1 && t.Place < 8)
                         {
                             Vector2 at = On(r, t.At);
                             float size = unit * t.Size * Near(t.At.y) * 2.4f;
-                            Ui.Icon(new Rect(at.x - size / 2f, at.y - size * 0.75f, size, size), "glow", new Color(1f, 0.85f, 0.4f, 0.6f * dark));
+                            Ui.Icon(new Rect(at.x - size / 2f, at.y - size * 0.75f, size, size), "glow", Ui.Exact(new Color(1f, 0.85f, 0.4f, 0.6f * dark)));
                         }
             }
             Vector2 fire = On(r, FireSpot);
             float glow = unit * (3.2f + 0.3f * Mathf.Sin(time * 9f));
-            if (dark > 0.1f) Ui.Icon(new Rect(fire.x - glow / 2f, fire.y - glow * 0.6f, glow, glow), "glow", new Color(1f, 0.6f, 0.2f, 0.75f * dark));
+            if (dark > 0.1f) Ui.Icon(new Rect(fire.x - glow / 2f, fire.y - glow * 0.6f, glow, glow), "glow", Ui.Exact(new Color(1f, 0.6f, 0.2f, 0.75f * dark)));
 
             Vector2 pole = On(r, PoleSpot);
             float high = unit * 2f * Near(PoleSpot.y);
@@ -122,7 +122,7 @@ namespace Wars
                 for (int i = 0; i < 6; i++)
                 {
                     float up = Mathf.Repeat(time * 0.12f + i / 6f, 1f), size = unit * (1f + up * 2.4f);
-                    Ui.Icon(new Rect(r.x + r.width * (0.82f + 0.03f * Mathf.Sin(i * 2f)) - size / 2f, r.y + r.height * (0.3f - up * 0.22f) - size / 2f, size, size), "glow", new Color(0.15f, 0.13f, 0.12f, 0.7f * (1f - up)));
+                    Ui.Icon(new Rect(r.x + r.width * (0.82f + 0.03f * Mathf.Sin(i * 2f)) - size / 2f, r.y + r.height * (0.3f - up * 0.22f) - size / 2f, size, size), "glow", Ui.Exact(new Color(0.15f, 0.13f, 0.12f, 0.7f * (1f - up))));
                 }
 
             if (!names) return;
@@ -142,7 +142,7 @@ namespace Wars
         private static void Picture(string name, Vector2 ground, float size, Color tint, bool flip)
         {
             var old = GUI.color;
-            GUI.color = tint;
+            GUI.color = Ui.Exact(tint);
             var r = new Rect(ground.x - size, ground.y - size * 1.94f, size * 2f, size * 2f);
             if (flip) GUI.DrawTextureWithTexCoords(r, VillageArt.Get(name), new Rect(1f, 0f, -1f, 1f));
             else GUI.DrawTexture(r, VillageArt.Get(name));

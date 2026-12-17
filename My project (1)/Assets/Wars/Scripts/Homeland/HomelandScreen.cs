@@ -168,7 +168,7 @@ namespace Wars
                     var box = new Rect(x + 100f + i * 38.5f, y, 34f, 34f);
                     ColorUtility.TryParseHtmlString("#" + FlagColors[i], out var c);
                     Ui.Round(new Rect(box.x - 2f, box.y - 2f, 38f, 38f), flagColors[row] == i ? Ui.Accent : new Color(0f, 0f, 0f, 0.18f));
-                    Ui.Round(box, c);
+                    Ui.Round(box, Ui.Exact(c));
                     if (GUI.Button(box, GUIContent.none, GUIStyle.none)) { flagColors[row] = i; PaintFlag(); }
                 }
                 y += 44f;
@@ -698,7 +698,7 @@ namespace Wars
             GUI.DrawTexture(picture, LandPicture(Home.Land), ScaleMode.ScaleAndCrop);
             float size = 150f + t.Size * 34f;
             var old = GUI.color;
-            GUI.color = VillageView.TankColors[t.Colour];
+            GUI.color = Ui.Exact(VillageView.TankColors[t.Colour]);
             GUI.DrawTexture(new Rect(picture.center.x - size / 2f, picture.yMax - size * 0.98f, size, size), VillageArt.Get("tank"));
             for (int i = 1; i < t.Gun; i++) Ui.Fill(new Rect(picture.center.x + size * 0.08f, picture.yMax - size * (0.43f + i * 0.05f), size * (0.4f + i * 0.06f), size * 0.03f), new Color(0.55f, 0.55f, 0.55f));
             GUI.color = old;
@@ -710,7 +710,7 @@ namespace Wars
             {
                 var box = new Rect(x + 290f + i * 50f, y + 2f, 40f, 40f);
                 Ui.Round(new Rect(box.x - 3f, box.y - 3f, 46f, 46f), t.Colour == i ? Ui.Accent : new Color(0f, 0f, 0f, 0.15f));
-                Ui.Round(box, VillageView.TankColors[i]);
+                Ui.Round(box, Ui.Exact(VillageView.TankColors[i]));
                 if (GUI.Button(box, GUIContent.none, GUIStyle.none)) t.Colour = i;
             }
             y += 58f;
