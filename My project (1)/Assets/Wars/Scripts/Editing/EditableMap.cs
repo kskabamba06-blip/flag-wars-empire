@@ -740,6 +740,28 @@ namespace Wars
             ShapeVersion++;
         }
 
+        /// <summary>The real world with one more country, on land that nobody wants. Call Grid.Sync after it.</summary>
+        public MapNation AddFreeLand(FreeLand land)
+        {
+            Year = Cities.Today;
+            splits.Clear();
+            Nations.Clear();
+            Regions.Clear();
+            Cells = new List<SavedCells>();
+            reload(this);
+            AssignColors();
+            var nation = new MapNation { Id = FreeLand.NationId, Name = land.Name, Color = new Color(0.98f, 0.82f, 0.35f), Population = 10, GdpMillions = 0.01, CapitalRegionId = FreeLand.RegionId };
+            var region = new MapRegion { Id = FreeLand.RegionId, Name = land.Name };
+            region.Polygons.Add(land.Outline);
+            region.Holes.Add(new List<Vector2[]>());
+            Nations.Add(nation);
+            AddLoaded(region, nation);
+            undo.Clear();
+            redo.Clear();
+            ShapeVersion++;
+            return nation;
+        }
+
         /// <summary>Back to the real world.</summary>
         public void Reset()
         {

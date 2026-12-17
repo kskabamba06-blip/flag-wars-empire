@@ -118,6 +118,7 @@ namespace Wars
             foreach (string between in new[] { "\n", "   ", ". ", "! ", "? ", "; ", ", " })
             {
                 int at = text.IndexOf(between, StringComparison.Ordinal);
+                while (between == ". " && at > 0 && ShortWord(text, at)) at = text.IndexOf(between, at + 2, StringComparison.Ordinal);
                 if (at <= 0 || at + between.Length >= text.Length) continue;
                 bool sentence = between[0] == '.' || between[0] == '!' || between[0] == '?';
                 int cut = sentence ? at + 1 : at;
@@ -128,6 +129,14 @@ namespace Wars
                 return first + (sentence ? " " : comma) + (Find(rest, deep + 1) ?? rest);
             }
             return null;
+        }
+
+        // The dot in "Solomon Is. wants" or "Dem. Rep. Congo" doesn't end a sentence.
+        private static bool ShortWord(string text, int dot)
+        {
+            foreach (string word in new[] { " Is", "Rep", "Dem" })
+                if (dot >= word.Length && string.CompareOrdinal(text, dot - word.Length, word, 0, word.Length) == 0) return true;
+            return false;
         }
 
         private static string Fill(Template t, string text, int deep)

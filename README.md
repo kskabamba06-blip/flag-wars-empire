@@ -10,7 +10,7 @@ A single-player world map war game with four ways to play:
 
 - **You Against the Bots**: go back to a historic year (1683, 1812, 1914, 1939, 1941, 1945 or 1962) or stay in the world of today, lead any country, earn money, build, make allies and fight live wars.
 - **Face the Legends**: lead the biggest rival of Khalid ibn al-Walid, Genghis Khan, Alexander the Great or Napoleon, and try to survive. This is very hard!
-- **What If?**: choose any country and watch it try to conquer the whole world by itself. The story is different every time.
+- **From Zero**: find a real land that nobody wants, start with ten people and almost nothing, and build a country. Can it become an empire?
 - **World Map Editor**: change the real world, or an old one, and watch live wars between any countries.
 
 The map has real mountains, lakes, sea floor, snow in winter and city lights at night. Mountains, winter and big cities slow armies down, and each way of fighting is strong on some land and weak on other land: guerrilla in mountains and forests, fast attack on flat land and in deserts (but not in Face the Legends). The game speaks English and Arabic: press the language button on the start screen.
@@ -83,6 +83,24 @@ Press **Movie** in the bar at the bottom (or **Watch the movie of your war** whe
 
 The four worlds are in `Scripts/History/LegendWorlds.cs`, and the legends with their story and their strength are in `Scripts/History/Legend.cs`. To add a legend, copy one of them and change it.
 
+## From Zero
+
+| Empty land | Good | Bad |
+| --- | --- | --- |
+| Bir Tawil (between Egypt and Sudan) | Sand, stone and oil | Little water, hard to farm |
+| Gornja Siga (on the Danube) | Good farms, clean water, wood | Very little room, neighbours on every side |
+| Marie Byrd Land (Antarctica) | Much land and riches under the ice | Almost nothing grows |
+
+1. Pick a land, then give your country a name and a flag. It is the world of 2026, and there is no 2x or 4x.
+2. Give your ten people jobs, build houses, a farm and wells, and dig for iron, coal, oil and gold. Make the land green, or build a wonder.
+3. Mix two things to invent something new, from glass to tanks and spaceships. A wrong mix can explode. You can design your own tank.
+4. Every 3 to 7 months you must choose something. Your people and the world remember it.
+5. On the map you can ask a country to recognise you, trade, make an alliance, send a spy or declare war. The real allies of a country defend it.
+6. When you rule other people, respect them and their faith. Otherwise somebody starts a fitnah, a rebellion that spreads from city to city. Stop it by talking, by being fair, by finding who started it or by fighting. If you lose it, your empire is gone. Nobody can break Makkah or Madinah, and who rules that land must care for the pilgrims.
+7. You win when 100 countries recognise you and the United Nations say yes, when your people are the richest, or when you hold 5% of the world's land. Then you can play on.
+
+The lands are in `Scripts/Homeland/FreeLand.cs`, the inventions in `Inventions.cs` and the choices in `HomelandChoices.cs`. To add one, copy one of them and change it.
+
 ## Map editor
 
 When you press Play, choose **World Map Editor**. The **Year** button changes the whole map to an old year (Undo brings your map back). In the editor, click a country to:
@@ -142,6 +160,8 @@ The game also works without the photo: it paints its own Earth when it starts.
 | `Scripts/History/Legend.cs`, `LegendWorlds.cs` | The conquerors of Face the Legends, and their old worlds |
 | `Scripts/History/Campaign.cs` | The rules of You Against the Bots and Face the Legends: money, buildings, people, allies, wars, and what bots and legends do |
 | `Scripts/History/CampaignScreen.cs` | Its screens and buttons |
+| `Scripts/Homeland/Homeland.cs`, `HomelandWorld.cs`, `HomelandChoices.cs` | The rules of From Zero: people, jobs, buildings, digging, inventing, the world, the fitnah and the choices |
+| `Scripts/Homeland/HomelandScreen.cs`, `VillageView.cs`, `VillageArt.cs` | Its screens, and the village with its painted pictures |
 | `Scripts/History/Chronicle.cs` | Remembers how the map looked in every month |
 | `Scripts/History/MovieScreen.cs` | The movie of your war |
 | `Scripts/History/MovieSaver.cs`, `Plugins/WebGL/MovieSaver.jslib` | Save the movie as a video on Windows and in a browser |

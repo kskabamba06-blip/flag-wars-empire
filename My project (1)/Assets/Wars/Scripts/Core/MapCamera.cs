@@ -45,6 +45,9 @@ namespace Wars
             map = FindAnyObjectByType<WorldMapBuilder>();
         }
 
+        /// <summary>How far south the view may go. Lower than the map's own edge only for a country in Antarctica.</summary>
+        public float South { get; set; } = 90f;
+
         /// <summary>Which screen is in charge: its panels block the mouse, and the editor's globe is turned by dragging.</summary>
         public void Use(Func<Vector2, bool> pointerOverUi, MapEditorView editorView, bool leftDrag)
         {
@@ -115,7 +118,7 @@ namespace Wars
             // Keep the map on screen.
             Rect bounds = map != null ? map.WorldBounds : new Rect(-180f, -60f, 360f, 145f);
             pos.x = Mathf.Clamp(pos.x, bounds.xMin, bounds.xMax);
-            pos.y = Mathf.Clamp(pos.y, bounds.yMin, bounds.yMax);
+            pos.y = Mathf.Clamp(pos.y, Mathf.Min(bounds.yMin, South), bounds.yMax);
             pos.z = -10f;
             transform.position = pos;
 

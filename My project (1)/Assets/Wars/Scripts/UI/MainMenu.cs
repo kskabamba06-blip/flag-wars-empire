@@ -5,7 +5,7 @@ namespace Wars
     /// <summary>The start screen: play against bots in a historic year, face a legend, or open the map editor.</summary>
     public class MainMenu : MonoBehaviour
     {
-        private enum Mode { Menu, Editor, History, Legends, WhatIf }
+        private enum Mode { Menu, Editor, History, Legends, FromZero }
 
         private Mode mode;
         private bool choosing; // the list of languages is open
@@ -44,8 +44,8 @@ namespace Wars
                    "Go back to the Ottoman Empire, World War 1 or World War 2, or play in the world of today. Lead any country!", Mode.History);
             Choice(new Rect(second, r.y + 150f, wide, 154f), "swords", "Face the Legends",
                    "Khalid ibn al-Walid, Genghis Khan, Alexander or Napoleon comes for you. Can you survive? Very hard!", Mode.Legends);
-            Choice(new Rect(r.x + 40f, r.y + 320f, wide, 154f), "star", "What If?",
-                   "Choose any country. It tries to conquer the whole world by itself, and you watch what happens!", Mode.WhatIf);
+            Choice(new Rect(r.x + 40f, r.y + 320f, wide, 154f), "home", "From Zero",
+                   "Find an empty land, start with ten people and nothing, and build a country. Can it become an empire?", Mode.FromZero);
             Choice(new Rect(second, r.y + 320f, wide, 154f), "globe", "World Map Editor",
                    "Change the real world, and watch live wars between any countries you choose.", Mode.Editor);
             if (update && Ui.IconButton(new Rect(r.center.x - 200f, r.y + 492f, 400f, 58f), "star", "New version " + NewVersion.Number + ": get it", true)) NewVersion.OpenSite();
@@ -89,12 +89,12 @@ namespace Wars
         {
             mode = next;
             if (next == Mode.Editor) editor.Open(); else editor.Close();
-            if (next == Mode.History || next == Mode.Legends || next == Mode.WhatIf) history.Open(next == Mode.Legends, next == Mode.WhatIf); else history.Close();
+            if (next == Mode.History || next == Mode.Legends || next == Mode.FromZero) history.Open(next == Mode.Legends, next == Mode.FromZero); else history.Close();
             if (backdrop != null) backdrop.SetVisible(next == Mode.Menu);
             if (mapCamera == null) return;
             mapCamera.enabled = next != Mode.Menu;
             if (next == Mode.Editor) mapCamera.Use(editor.IsPointerOverUi, editor.View, leftDrag: true);
-            else if (next == Mode.History || next == Mode.Legends || next == Mode.WhatIf) mapCamera.Use(history.IsPointerOverUi, history.View, leftDrag: true);
+            else if (next == Mode.History || next == Mode.Legends || next == Mode.FromZero) mapCamera.Use(history.IsPointerOverUi, history.View, leftDrag: true);
             else mapCamera.Use(null, null, leftDrag: false);
         }
     }

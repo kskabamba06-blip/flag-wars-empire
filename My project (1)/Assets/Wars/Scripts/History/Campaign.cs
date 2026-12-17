@@ -34,6 +34,7 @@ namespace Wars
         public double LastIncome, LastCosts;
         public int Banks, Bases, Hospitals; // counted every month from the land it holds
         public double BankIncome;
+        public double FirstPeople;
         internal int Index;
 
         public string Name => Nation.Name;
@@ -58,7 +59,8 @@ namespace Wars
         public Func<string> Fresh;   // instead of Text: worked out at the moment it is read
         public Func<bool> StillTrue; // when this says no, the question makes no sense any more and goes away
         public MapNation Flag;
-        public Action OnYes, OnNo;
+        public string Third;         // a third answer, or null
+        public Action OnYes, OnNo, OnThird;
         public string Words => Fresh != null ? Fresh() : Text;
     }
 
@@ -68,7 +70,7 @@ namespace Wars
     /// </summary>
     public class Campaign
     {
-        public float MonthSeconds => Legend != null ? Legend.MonthSeconds : 4f;
+        public float MonthSeconds => Legend != null ? Legend.MonthSeconds : Home != null ? 8f : 4f;
         private const int MostWars = 5;
 
         public readonly EditableMap Map;
@@ -77,14 +79,8 @@ namespace Wars
         /// <summary>Set in Face the Legends: the conqueror who comes for the player.</summary>
         public readonly Legend Legend;
         public readonly Realm Foe;
-        /// <summary>The "What if?" game: nobody plays. "Player" is the country that tries to conquer the world by itself, and you watch.</summary>
-        public readonly bool WhatIf;
-        /// <summary>How good its leader is in "What if?": 0 = normal, 1 = great, 2 = a genius.</summary>
-        public readonly int Leader;
-        /// <summary>The part of the world it had at the start, and the most it ever had.</summary>
-        public float StartShare { get; private set; }
-        public float MostShare { get; private set; }
-        public const int WhatIfYears = 40;
+        /// <summary>Set in "From Zero": the player's own country that began with ten people.</summary>
+        public Homeland Home { get; private set; }
         /// <summary>The time of the year now: 0 = the start of January, 1 = the end of December.</summary>
         public float Season => Mathf.Repeat((Era.Month - 1 + Month + Mathf.Clamp01(clock / MonthSeconds)) / 12f, 1f);
         /// <summary>The year now, for the names of the cities.</summary>
@@ -126,14 +122,12 @@ namespace Wars
         public string Date => DateOf(Month);
         public string DateOf(int month) => MonthNames[(Era.Month - 1 + month) % 12] + " " + Era.YearText((Era.Month - 1 + month) / 12);
 
-        public Campaign(EditableMap map, Era era, Difficulty difficulty, int seed = 0, Legend legend = null, int whatIfLeader = -1)
+        public Campaign(EditableMap map, Era era, Difficulty difficulty, int seed = 0, Legend legend = null, bool fromZero = false)
         {
             Map = map;
             Era = era;
             Difficulty = difficulty;
             Legend = legend;
-            WhatIf = whatIfLeader >= 0;
-            Leader = Mathf.Max(0, whatIfLeader);
             random = seed == 0 ? new System.Random() : new System.Random(seed);
             foreach (var n in map.Nations)
             {
@@ -143,11 +137,12 @@ namespace Wars
                 r.Troops = Math.Round(Natural(r));
                 r.Money = Math.Round(Economy(r) * 0.25);
                 r.Strategy = (WarStrategy)random.Next(4);
+                r.FirstPeople = n.Population;
                 r.Tiny = r.Power == null && (n.Population < 250000 || n.AreaKm2 < 2500);
                 Realms.Add(r);
                 byNation[n] = r;
             }
-            foreach (string group in era.Friends)
+            foreach (string group in fromZero ? Homeland.Allies : era.Friends)
             {
                 var ids = group.Split(' ');
                 foreach (string a in ids)
@@ -180,18 +175,6 @@ namespace Wars
         {
             Player = Of(nation);
             Player.Tiny = false;
-            if (WhatIf)
-            {
-                Player.Lead = new[] { 1f, 1.7f, 3f }[Mathf.Min(Leader, 2)];
-                Player.Courage = 1f;
-                Player.Money = Math.Max(Player.Money, 1);
-                PlayerShare = StartShare = MostShare = ShareOfWorld(Player);
-                Goal = 0.5f;
-                Story.Look(Map, 0);
-                HistoryHappens();
-                AnswerForThem();
-                return;
-            }
             Player.Rescues = Difficulty == Difficulty.Easy ? 2 : Difficulty == Difficulty.Normal ? 1 : 0;
             if (Difficulty == Difficulty.Easy) { Player.Money *= 2; Player.BaseStrength += 8; Player.Martial *= 1.3f; Player.Troops = Math.Round(Natural(Player)); }
             if (Difficulty == Difficulty.Hard) Player.Money *= 0.6;
@@ -214,6 +197,25 @@ namespace Wars
             Goal = Mathf.Ceil((PlayerShare + more * Mathf.Lerp(0.5f, 1.2f, (float)(Might(Player) / strongest))) * 100f) / 100f;
             HistoryHappens();
         }
+
+        /// <summary>"From Zero": the player leads ten people in an empty land.</summary>
+        public void StartFromZero(FreeLand land, int seed = 0)
+        {
+            Player = ById(FreeLand.NationId);
+            Player.Tiny = false;
+            Player.Money = 0;
+            Player.Mood = 60f;
+            Home = new Homeland(this, land, seed);
+            Player.Troops = 0;
+            PlayerShare = ShareOfWorld(Player);
+            Goal = 0.05f;
+            HistoryHappens();
+            foreach (string id in land.Near) if (ById(id) is Realm r) Feel(Player, r, -5f);
+            Story.Look(Map, 0);
+        }
+
+        internal void Finish(bool won, string text) => End(won, text);
+        internal void Warm(Realm r, float change) => Feel(Player, r, change);
 
         // ---------- Finding things ----------
 
@@ -250,11 +252,11 @@ namespace Wars
         // ---------- Money ----------
 
         /// <summary>What the country makes in a year, in millions.</summary>
-        public static double Economy(Realm r) => Math.Max(20, r.Nation.GdpMillions);
+        public static double Economy(Realm r) => Math.Max(r.Nation.Id == FreeLand.NationId ? 0.01 : 20, r.Nation.GdpMillions);
         /// <summary>The army a country of this size has when nothing special happens.</summary>
         public static double Natural(Realm r)
         {
-            double army = Math.Max(400, (r.Nation.Population * 0.003 + r.Nation.GdpMillions * 0.4) * r.Martial);
+            double army = Math.Max(r.Nation.Id == FreeLand.NationId ? 1 : 400, (r.Nation.Population * 0.003 + r.Nation.GdpMillions * 0.4) * r.Martial);
             if (r.StartArmy <= 0) return army;
             if (r.IsLegend) return army > r.StartArmy ? r.StartArmy * Math.Pow(army / r.StartArmy, 0.33) : army;
             return Math.Max(army, r.StartArmy * 0.55);
@@ -296,7 +298,7 @@ namespace Wars
         public double RecruitPrice(Realm r) => Math.Max(1, Math.Round(Economy(r) * 0.018));
         public double RecruitCount(Realm r) => Math.Round(Natural(r) * 0.15);
         public double TrainPrice(Realm r) => Math.Max(1, Math.Round(Economy(r) * 0.03 * (1 + r.Training * 0.12)));
-        public double GiftPrice(Realm to) => Math.Max(1, Math.Round(Math.Min(Economy(to) * 0.02, Player != null ? Economy(Player) * 0.05 : 1e9)));
+        public double GiftPrice(Realm to) => Home != null ? Math.Min(Economy(to) * 0.02, Math.Max(0.0003, Economy(Player) * 0.05)) : Math.Max(1, Math.Round(Math.Min(Economy(to) * 0.02, Player != null ? Economy(Player) * 0.05 : 1e9)));
 
         /// <summary>Puts up a building on the country's own land. False when it can't.</summary>
         public bool PutUp(Realm r, Build what, Vector2 at)
@@ -431,7 +433,7 @@ namespace Wars
             foreach (var war in Wars.ToArray())
             {
                 war.Season = Season;
-                war.Play(seconds);
+                war.Play(Home != null ? seconds * 0.6f : seconds);
                 CitiesTaken(war);
                 News.AddRange(war.News);
                 war.News.Clear();
@@ -442,7 +444,6 @@ namespace Wars
             }
             OfferMercy();
             for (clock += seconds; clock >= MonthSeconds && Ending == null; clock -= MonthSeconds) NextMonth();
-            if (WhatIf) AnswerForThem();
         }
 
         // A lost city hurts: its people are sad, and the winner takes the gold in its banks.
@@ -452,7 +453,7 @@ namespace Wars
             {
                 Realm from = Of(lost.Nation), by = Of(won.Nation);
                 if (city.Size == 3 || city.Size == 2 && (from == Player || by == Player)) News.Add(by.Name + " took " + city.NameIn(YearNow) + ".");
-                if (Legend != null) continue; // there every battle is already hard enough
+                if (Legend != null || Home != null && (from == Player || by == Player)) continue; // there every battle is already hard enough
                 double gold = Economy(from) * 0.006 * city.Size;
                 from.Mood = Mathf.Max(0f, from.Mood - 1.5f * city.Size);
                 from.Money -= gold * 0.5;
@@ -490,7 +491,7 @@ namespace Wars
             else CountBuildings();
             foreach (var r in Realms)
             {
-                if (r.Dead) continue;
+                if (r.Dead || r == Player && Home != null) continue;
                 var f = WarOf(r)?.Find(r.Nation);
                 if (f != null)
                 {
@@ -521,8 +522,14 @@ namespace Wars
                 if (Feeling(friend, Player) > 30f) Feel(friend, Player, -0.35f); // friendship fades when nobody cares for it
             foreach (var r in Realms)
                 if (!r.Dead && !r.Tiny && r != Player) { if (r == Foe) Conquer(); else Think(r); }
-            if (WhatIf && !Player.Dead) Dream(Player);
-            if (WhatIf) CheckWhatIf(); else CheckPlayer();
+            if (Home != null)
+            {
+                PlayerShare = ShareOfWorld(Player);
+                if (Player.Dead) return;
+                Home.Month();
+                WorldFear();
+            }
+            else CheckPlayer();
             if (Ending != null) return;
             if (Legend != null) TellStory();
             HistoryHappens();
@@ -709,7 +716,7 @@ namespace Wars
                 {
                     friends.Remove(Key(friend, who));
                     Feel(friend, who, -20f);
-                    News.Add(WhatIf ? friend.Name + " does not help " + who.Name + " in this war." : friend.Name + " broke its promise and does not help you!");
+                    News.Add(friend.Name + " broke its promise and does not help you!");
                 }
             }
         }
@@ -781,8 +788,7 @@ namespace Wars
         {
             r.Dead = true;
             r.Troops = 0;
-            if (r == Player && WhatIf) End(false, r.Name + " is gone" + (to != null ? ", beaten by " + to.Name : "") + ". The most it ever held was " + Mathf.RoundToInt(MostShare * 100f) + "% of the world's land.");
-            else if (r == Player) End(false, r.Name + " lost the war" + (to != null ? " against " + to.Name : "") + ". Your country is gone.");
+            if (r == Player) End(false, r.Name + " lost the war" + (to != null ? " against " + to.Name : "") + ". Your country is gone.");
         }
 
         /// <summary>A country makes peace with everyone it fights. Everybody keeps the land they hold.</summary>
@@ -841,7 +847,7 @@ namespace Wars
         // A player who is losing badly can give up the land that is lost instead of the whole country: often on easy, sometimes on normal, never on hard.
         private void OfferMercy()
         {
-            if (Difficulty == Difficulty.Hard || Legend != null || WhatIf || Month < nextMercy) return;
+            if (Difficulty == Difficulty.Hard || Legend != null || Month < nextMercy) return;
             var me = WarOf(Player)?.Find(Player.Nation);
             if (me == null || me.Cells > me.StartCells * 0.45 && me.Active + me.Reserve > me.StartTroops * 0.12) return;
             nextMercy = Month + (Difficulty == Difficulty.Easy ? 6 : 60);
@@ -894,6 +900,8 @@ namespace Wars
             chance -= 0.08f * Mathf.Max(0, FriendsOf(a).Count - 2);
             if (Difficulty == Difficulty.Easy) chance += 0.15f;
             if (Difficulty == Difficulty.Hard) chance -= 0.15f;
+            if (Home != null && (a == Player || b == Player)) // nobody makes an alliance with a village
+                chance = Home.Knows(a == Player ? b : a) ? chance * Mathf.Clamp01(Mathf.Log10((float)Math.Max(1, Home.S.People)) / 5f) : 0f;
             return Mathf.Clamp01(chance);
         }
 
@@ -970,6 +978,7 @@ namespace Wars
         // A friend turns on the player when it feels little for them and they look weak.
         private bool MayBetray(Realm r, float eager)
         {
+            if (Home != null && (Home.S.People < 5000 || Home.S.BaseUntil > Month || !AreNeighbours(r, Player))) return false;
             if (Month < 12 || PlayerRests || !AreNeighbours(r, Player) && !Chance(0.3f)) return false;
             float chance = 0.005f * eager;
             float feeling = Feeling(r, Player);
@@ -986,7 +995,8 @@ namespace Wars
         {
             if (FriendsOf(r).Count >= 3 || FollowsLegend(r)) return;
             bool strong = Might(r) > Might(Player) * 0.5; // far away countries only ask the player when both are strong
-            bool room = Month >= nextOffer && FriendsOf(Player).Count < 5;
+            if (Home != null && (Home.S.People < 1000 || !Home.Knows(r))) strong = false;
+            bool room = (Home == null || Home.S.People >= 1000 && Home.Knows(r)) && Month >= nextOffer && FriendsOf(Player).Count < 5;
             var near = Realms.FindAll(x => !x.Dead && !x.Tiny && x != r && !AreFriends(x, r) && !FollowsLegend(x) && Feeling(x, r) > -20f
                                            && (x != Player || room) && (AreNeighbours(x, r) || x == Player && strong && Chance(0.2f)));
             if (near.Count == 0) return;
@@ -1015,6 +1025,7 @@ namespace Wars
             foreach (var x in Realms)
             {
                 if (x.Dead || x.Tiny || x == r || x == Foe || Legend != null && x == Player || AreFriends(x, r) || !AreNeighbours(x, r) || AtWar(x)) continue;
+                if (x == Player && Home != null && (Home.S.BaseUntil > Month || Home.S.People < 20000 || Feeling(r, Player) > -15f)) continue; // too small to matter
                 if (x == Player && (PlayerRests || Month < (Difficulty == Difficulty.Easy ? 48 : Difficulty == Difficulty.Normal ? 18 : 8))) continue;
                 double help = 0;
                 foreach (var f in FriendsOf(x)) help += Might(f) * 0.4;
@@ -1030,114 +1041,20 @@ namespace Wars
             if (best == Player) Questions.Add(new Question { Title = "War!", Flag = r.Nation, Yes = "Defend the country", Text = r.Name + " declared war on you." });
         }
 
-        // ---------- What if? ----------
+        // ---------- From Zero ----------
 
-        // The country that dreams of the whole world decides for itself.
-        private void AnswerForThem()
+        // Nobody likes a new country that takes land from the others: the more it has, the more enemies it finds.
+        private void WorldFear()
         {
-            for (int i = 0; i < 20 && Questions.Count > 0; i++)
-            {
-                DropOldQuestions();
-                if (Questions.Count == 0) return;
-                var q = Questions[0];
-                Questions.RemoveAt(0);
-                bool yes = q.Kind == Ask.Peace ? Player.Mood < 30f || Might(Player) < Natural(Player) * 0.4 * Player.Lead
-                    : q.Kind == Ask.Help ? !AtWar(Player) : q.Kind != Ask.Nothing;
-                (yes ? q.OnYes : q.OnNo)?.Invoke();
-            }
-            Questions.Clear();
-        }
-
-        // One month of a country that never has enough: more soldiers, and always a next land to take.
-        private void Dream(Realm p)
-        {
-            p.Mood = Mathf.Max(p.Mood, 50f);
-            p.Money = Math.Max(p.Money, Economy(p) * 0.08);
-            Think(p);
-            var f = WarOf(p)?.Find(p.Nation);
-            double more = Math.Min(Natural(p) * new[] { 0.012, 0.024, 0.035 }[Leader], Natural(p) * new[] { 0.8, 1.1, 1.3 }[Leader] - p.Troops);
-            if (more > 0)
-            {
-                p.Troops += more;
-                if (f != null) f.Reserve += more;
-            }
-            if (f != null)
-            {
-                bool losing = f.Cells < f.StartCells * 0.7f;
-                p.Strategy = losing ? WarStrategy.StrongDefence : BestWay(p);
-                if (losing && Chance(PeaceChance(p) * 0.3f)) { MakePeace(p); return; }
-            }
-            if (PlayerShare > Mathf.Max(0.05f, StartShare * 1.3f) && Chance(0.03f + PlayerShare * 0.25f)) SomebodyStopsIt(p);
-            bool war = AtWar(p);
-            if (!war && Month - p.PeaceSince < 5) return;
-            if (war && (Realms.FindAll(x => !x.Dead && AreEnemies(x, p)).Count >= 3 || !Chance(0.06f))) return;
-            var next = NextLand(p, war);
-            if (next != null) DeclareWar(p, next);
-        }
-
-        // The whole world gets afraid of a country that grows too big.
-        private void SomebodyStopsIt(Realm p)
-        {
+            if (PlayerShare < 0.008f || !Chance(0.012f + PlayerShare * 0.5f)) return;
+            foreach (var r in Realms)
+                if (r != Player && !r.Dead && !AreFriends(r, Player)) Feel(r, Player, -3f);
+            if (AtWar(Player) || PlayerRests) return;
             Realm strongest = null;
             foreach (var x in Realms)
-                if (!x.Dead && !x.Tiny && x != p && !AtWar(x) && !AreFriends(x, p) && (strongest == null || Might(x) > Might(strongest))) strongest = x;
-            if (strongest == null || Might(strongest) < Might(p) * 0.15 || !DeclareWar(strongest, p)) return;
-            // Its neighbours join in: alone nobody can stop a giant.
-            foreach (var x in Realms.FindAll(x => !x.Dead && !x.Tiny && x != p && AreNeighbours(x, p) && !AreFriends(x, p) && !AtWar(x)))
-                if (Chance(0.25f + PlayerShare)) DeclareWar(x, p);
-        }
-
-        // First the strongest neighbour it can surely beat, then a weak one, then a friend, and then land over the sea.
-        private Realm NextLand(Realm p, bool war)
-        {
-            Realm best = null, weakest = null, small = null, friend = null, far = null;
-            double mine = Might(p) * (war ? 0.6 : 1), most = 0, least = double.MaxValue, nearest = double.MaxValue;
-            Vector2 home = MapEditorView.HomeArea(p.Nation).center;
-            foreach (var x in Realms)
-            {
-                if (x.Dead || x == p || WhyNoWar(p, x) != null) continue;
-                double might = Might(x);
-                foreach (var other in FriendsOf(x)) if (other != p) might += Might(other) * 0.4;
-                bool sure = might * 1.3 < mine;
-                if (!AreNeighbours(x, p))
-                {
-                    if (!sure || AreFriends(x, p)) continue;
-                    double away = (MapEditorView.HomeArea(x.Nation).center - home).sqrMagnitude * (x.Tiny ? 4 : 1);
-                    if (away < nearest) { nearest = away; far = x; }
-                }
-                else if (AreFriends(x, p)) { if (sure) friend = x; }
-                else if (x.Tiny) small = x;
-                else
-                {
-                    if (might < least) { least = might; weakest = x; }
-                    if (sure && might > most) { most = might; best = x; }
-                }
-            }
-            if (best != null) return best;
-            if (small != null) return small;
-            if (war) return null;
-            if (weakest != null && (least < mine * 1.3 || Chance(0.03f))) return weakest; // brave, or a little mad
-            if (friend != null && Chance(0.25f)) return friend;
-            return far;
-        }
-
-        private void CheckWhatIf()
-        {
-            if (Player.Dead) return;
-            PlayerShare = ShareOfWorld(Player);
-            MostShare = Mathf.Max(MostShare, PlayerShare);
-            if (wonBefore) return;
-            int part = Mathf.RoundToInt(PlayerShare * 100f);
-            if (PlayerShare >= Goal)
-            {
-                wonBefore = true;
-                End(true, Player.Name + " holds " + part + "% of the world's land. Nobody can stop it any more!");
-            }
-            else if (Month >= WhatIfYears * 12)
-            {
-                wonBefore = true;
-                End(PlayerShare > StartShare * 1.5f, WhatIfYears + " years are over, and " + Player.Name + " holds " + part + "% of the world's land.");
-            }
+                if (!x.Dead && !x.Tiny && x != Player && !AtWar(x) && Feeling(x, Player) < -25f && Might(x) < Might(Player) * 3 && (strongest == null || Might(x) > Might(strongest))) strongest = x;
+            if (strongest == null || !DeclareWar(strongest, Player)) return;
+            Questions.Add(new Question { Title = "War!", Flag = strongest.Nation, Yes = "Defend the country", Text = strongest.Name + " says that your country takes too much land. It declared war on you." });
         }
 
         // ---------- The legend ----------
@@ -1350,7 +1267,7 @@ namespace Wars
 
         // ---------- Saving ----------
 
-        [Serializable] public class SavedRealm { public string id; public double money, troops, startArmy; public float mood, martial; public int tax, strategy, training, strength, angry, rescues, peace, ask; public bool dead; }
+        [Serializable] public class SavedRealm { public string id; public double money, troops, startArmy, people; public float mood, martial; public int tax, strategy, training, strength, angry, rescues, peace, ask; public bool dead; }
         [Serializable] public class SavedPair { public string a, b; public float feeling; public bool friends; }
         [Serializable] public class SavedWar { public List<string> red = new List<string>(), blue = new List<string>(); public List<int> redLand = new List<int>(), blueLand = new List<int>(); }
         [Serializable]
@@ -1358,6 +1275,8 @@ namespace Wars
         {
             public int year, month, difficulty, capital, home;
             public string player, map, legend;
+            public bool fromZero;
+            public Homeland.State homeland;
             public Chronicle.Saved story;
             public float goal;
             public bool wonBefore;
@@ -1372,11 +1291,11 @@ namespace Wars
             if (Wars.Count > 0) SettleLand(); // land taken so far, and soldiers still in the field
             foreach (var war in Wars)
                 foreach (var f in war.Fighters) if (!f.Out) Of(f.Nation).Troops = f.Active + f.Reserve;
-            var s = new Saved { year = Era.Year, month = Month, difficulty = (int)Difficulty, player = Player.Nation.Id, legend = Legend?.Id, map = Map.ToJson(), story = Story.Save(), goal = Goal, wonBefore = wonBefore, capital = capitalMonths, home = WarOf(Player)?.Find(Player.Nation).StartCore ?? 0 };
+            var s = new Saved { year = Era.Year, month = Month, difficulty = (int)Difficulty, player = Player.Nation.Id, legend = Legend?.Id, map = Map.ToJson(), story = Story.Save(), goal = Goal, wonBefore = wonBefore, capital = capitalMonths, home = WarOf(Player)?.Find(Player.Nation).StartCore ?? 0, fromZero = Home != null, homeland = Home?.S };
             foreach (var r in Realms)
                 s.realms.Add(new SavedRealm
                 {
-                    id = r.Nation.Id, money = r.Money, troops = r.Troops, startArmy = r.StartArmy, mood = r.Mood, martial = r.Martial, tax = (int)r.Tax, strategy = (int)r.Strategy,
+                    id = r.Nation.Id, money = r.Money, troops = r.Troops, people = r.FirstPeople, startArmy = r.StartArmy, mood = r.Mood, martial = r.Martial, tax = (int)r.Tax, strategy = (int)r.Strategy,
                     training = r.Training, strength = r.BaseStrength, angry = r.AngryMonths, rescues = r.Rescues, peace = r.PeaceSince, ask = r.AskAgain, dead = r.Dead,
                 });
             for (int i = 0; i < Realms.Count; i++)
@@ -1402,7 +1321,7 @@ namespace Wars
         }
 
         /// <summary>Goes on with a saved game. The map must already show the saved borders, with its grid in step.</summary>
-        public Campaign(EditableMap map, Era era, Saved s) : this(map, era, (Difficulty)Mathf.Clamp(s.difficulty, 0, 2), 0, Legend.Find(s.legend))
+        public Campaign(EditableMap map, Era era, Saved s) : this(map, era, (Difficulty)Mathf.Clamp(s.difficulty, 0, 2), 0, Legend.Find(s.legend), s.fromZero)
         {
             Month = Mathf.Max(0, s.month);
             Story = Chronicle.From(s.story);
@@ -1417,6 +1336,7 @@ namespace Wars
                 if (r == null) continue;
                 r.Money = x.money; r.Troops = Math.Max(0, x.troops); r.StartArmy = Math.Max(0, x.startArmy); r.Mood = x.mood; r.Martial = x.martial; r.Tax = (Tax)Mathf.Clamp(x.tax, 0, 2);
                 r.Strategy = (WarStrategy)Mathf.Clamp(x.strategy, 0, 5); r.Training = x.training; r.BaseStrength = x.strength;
+                if (x.people > 0) r.FirstPeople = x.people;
                 r.AngryMonths = x.angry; r.Rescues = x.rescues; r.PeaceSince = x.peace; r.AskAgain = x.ask; r.Dead = x.dead;
             }
             foreach (var p in s.pairs)
@@ -1429,6 +1349,7 @@ namespace Wars
             Player = ById(s.player);
             if (Player == null) return;
             Player.Tiny = false;
+            if (s.fromZero && s.homeland != null && !string.IsNullOrEmpty(s.homeland.Land)) Home = new Homeland(this, s.homeland);
             if (Foe != null) { Foe.Lead = Legend.Power[Legend.RivalNumber(s.player)]; Player.Courage = Legend.Courage[Legend.RivalNumber(s.player)]; }
             nextOffer = Month + 3;
             Goal = s.goal;

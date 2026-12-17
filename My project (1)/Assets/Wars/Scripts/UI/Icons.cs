@@ -34,6 +34,19 @@ namespace Wars
             ["cut"] = p => Line(p, -0.35f, -0.35f, 0.45f, 0.85f, 0.1f) || Line(p, 0.35f, -0.35f, -0.45f, 0.85f, 0.1f) || Ring(p - new Vector2(-0.45f, -0.55f), 0.24f, 0.09f) || Ring(p - new Vector2(0.45f, -0.55f), 0.24f, 0.09f),
             ["find"] = p => Ring(p - new Vector2(-0.15f, 0.15f), 0.52f, 0.12f) || Line(p, 0.27f, -0.27f, 0.75f, -0.75f, 0.14f),
             ["star"] = Star,
+            ["home"] = p => Triangle(p, 0f, 0.9f, -0.95f, 0.05f, 0.95f, 0.05f) || (Mathf.Abs(p.x) < 0.65f && p.y < 0.1f && p.y > -0.8f && !(Mathf.Abs(p.x) < 0.2f && p.y < -0.2f)),
+            ["food"] = p => Line(p, 0f, -0.9f, 0f, 0.3f, 0.06f) || Oval(p, 0f, 0.7f, 0.14f, 0.24f) || Grain(p, 0.35f) || Grain(p, 0f) || Grain(p, -0.35f),
+            ["water"] = p => Oval(p, 0f, -0.25f, 0.56f, 0.56f) || Triangle(p, 0f, 0.95f, -0.5f, 0f, 0.5f, 0f),
+            ["wood"] = p => (Mathf.Abs(p.x + 0.15f) < 0.6f && Mathf.Abs(p.y) < 0.34f) || (Oval(p, 0.5f, 0f, 0.24f, 0.36f) && !(Oval(p, 0.5f, 0f, 0.15f, 0.24f) && !Oval(p, 0.5f, 0f, 0.07f, 0.12f))) || Line(p, -0.3f, 0.3f, -0.1f, 0.7f, 0.1f),
+            ["stone"] = p => Mathf.Abs(p.x) * 0.8f + Mathf.Abs(p.y + 0.1f) < 0.8f && p.y > -0.6f && p.y < 0.5f && !Line(p, -0.1f, 0.5f, 0.1f, 0f, 0.04f) && !Line(p, 0.1f, 0f, 0.5f, -0.2f, 0.04f),
+            ["sand"] = p => (p.y > -0.7f && p.y < 0.55f - Mathf.Abs(p.x) * 1.35f) || (p.y > -0.7f && p.y < 0.05f - Mathf.Abs(p.x - 0.5f) * 1.5f),
+            ["bars"] = p => Bar(p, -0.42f, -0.45f) || Bar(p, 0.42f, -0.45f) || Bar(p, 0f, 0.15f),
+            ["pick"] = p => Line(p, -0.6f, -0.75f, 0.3f, 0.35f, 0.1f) || (Ring(p + new Vector2(0.35f, 0.45f), 1.1f, 0.1f) && p.x > -0.4f && p.y > -0.3f && p.x + p.y > 0.2f),
+            ["flask"] = p => (Mathf.Abs(p.x) < 0.17f && p.y > 0f && p.y < 0.8f) || (Mathf.Abs(p.x) < 0.28f && Mathf.Abs(p.y - 0.8f) < 0.08f) || (p.y <= 0.2f && p.y > -0.8f && Mathf.Abs(p.x) < 0.17f + (0.2f - p.y) * 0.55f && !(p.y > -0.3f && p.y < 0.05f && Mathf.Abs(p.x) < (0.2f - p.y) * 0.55f)),
+            ["law"] = p => Line(p, 0f, -0.75f, 0f, 0.75f, 0.06f) || Line(p, -0.7f, 0.5f, 0.7f, 0.5f, 0.06f) || Line(p, -0.4f, -0.8f, 0.4f, -0.8f, 0.07f) || Pan(p, -0.62f) || Pan(p, 0.62f),
+            ["dove"] = p => Oval(p, 0f, -0.1f, 0.5f, 0.22f) || Oval(p, 0.48f, 0.12f, 0.18f, 0.16f) || Triangle(p, -0.1f, -0.05f, 0.25f, 0f, -0.35f, 0.75f) || Triangle(p, -0.4f, -0.1f, -0.95f, 0.15f, -0.9f, -0.35f) || Triangle(p, 0.6f, 0.16f, 0.6f, 0.02f, 0.82f, 0.08f),
+            ["paper"] = p => Box(p, 0.7f, 0.85f) && !(p.y > 0.35f && p.y < 0.6f && Mathf.Abs(p.x) < 0.5f) && !(p.x < -0.05f && p.x > -0.5f && p.y < 0.15f && p.y > -0.6f) && !(p.x > 0.08f && p.x < 0.5f && p.y < 0.15f && p.y > -0.6f && Mathf.Repeat(p.y, 0.25f) < 0.12f),
+            ["fire"] = p => Oval(p, 0f, -0.35f, 0.5f, 0.5f) || Triangle(p, 0.1f, 0.95f, -0.48f, -0.25f, 0.45f, -0.2f) || Triangle(p, -0.45f, 0.45f, -0.5f, -0.35f, 0f, -0.3f),
             ["swords"] = p => Line(p, -0.5f, -0.5f, 0.75f, 0.8f, 0.1f) || Line(p, 0.5f, -0.5f, -0.75f, 0.8f, 0.1f) || Line(p, -0.75f, -0.3f, -0.3f, -0.75f, 0.09f) || Line(p, 0.75f, -0.3f, 0.3f, -0.75f, 0.09f) || Line(p, -0.5f, -0.5f, -0.75f, -0.8f, 0.11f) || Line(p, 0.5f, -0.5f, 0.75f, -0.8f, 0.11f),
             ["next"] = p => Triangle(p, -0.65f, 0.65f, -0.65f, -0.65f, 0.35f, 0f) || (Mathf.Abs(p.x - 0.55f) < 0.13f && Mathf.Abs(p.y) < 0.65f),
             ["bolt"] = p => Triangle(p, 0.25f, 0.95f, -0.6f, -0.12f, 0.12f, -0.02f) || Triangle(p, -0.25f, -0.95f, 0.6f, 0.12f, -0.12f, 0.02f),
@@ -121,6 +134,10 @@ namespace Wars
             float along = Mathf.Clamp01(Vector2.Dot(p - a, d) / d.sqrMagnitude);
             return (p - a - d * along).magnitude < half;
         }
+
+        private static bool Grain(Vector2 p, float y) => Line(p, 0.08f, y - 0.1f, 0.4f, y + 0.18f, 0.1f) || Line(p, -0.08f, y - 0.1f, -0.4f, y + 0.18f, 0.1f);
+        private static bool Bar(Vector2 p, float x, float y) => p.y > y - 0.25f && p.y < y + 0.25f && Mathf.Abs(p.x - x) < 0.36f - (p.y - y) * 0.35f;
+        private static bool Pan(Vector2 p, float x) => Line(p, x, 0.5f, x - 0.26f, -0.1f, 0.04f) || Line(p, x, 0.5f, x + 0.26f, -0.1f, 0.04f) || (Oval(p, x, -0.1f, 0.32f, 0.26f) && p.y < -0.08f);
 
         private static bool Ring(Vector2 p, float radius, float half) => Mathf.Abs(p.magnitude - radius) < half;
         private static bool Box(Vector2 p, float halfWidth, float halfHeight) => Mathf.Abs(p.x) < halfWidth && Mathf.Abs(p.y) < halfHeight;
