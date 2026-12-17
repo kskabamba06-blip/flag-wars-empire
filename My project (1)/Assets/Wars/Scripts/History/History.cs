@@ -48,6 +48,9 @@ namespace Wars
             Java = "draw:h C8102E;moon FFFFFF .5 .5 .28 C8102E",
             Funj = "draw:h F2C14E 1C7C3C",
             Kongo = "draw:h C8102E;cross FFD34D .5 .14",
+            RoyalPortugal = "draw:h FFFFFF;disc C8102E .5 .5 .28;disc FFFFFF .5 .5 .18;disc 1B4F9C .5 .5 .1",
+            OldPoland = "draw:h C8102E FFFFFF C8102E;disc C8102E .5 .5 .12",
+            OldOttoman = "draw:h C8102E;disc 1C7C3C .5 .5 .34;moon FFD34D .5 .5 .23 1C7C3C",
             Native = "draw:h B5482A F3E3C3 2B7A78 F3E3C3 B5482A";
 
         public static readonly Dictionary<string, string> Groups = new Dictionary<string, string>
@@ -96,6 +99,79 @@ namespace Wars
             "NZL:Maori Lands;AUS:Aboriginal Lands;PNG:Papua;LKA:Kandy;BRN:Brunei Sultanate;MYS:Malay Sultanates;NPL:Gorkha;BTN:Bhutan;GUY:Guiana;BLZ:Maya Lands;TWN:Taiwan;ZAF:Xhosa Lands;FLK:Falkland Islands;" +
             "FJI:Fiji;QAT:Qatar;BHR:Bahrain;ARE:Trucial Coast;KWT:Kuwait;URY:Charrua Lands;PRY:Guarani Lands;SGP:Temasek;HKG:Canton Islands";
 
+        // Most of these peoples had no flag like the ones of today, so these are made from their own colours and signs.
+        private const string OldFlags =
+            "KEN:h 111111 B5121B 111111;disc FFFFFF .5 .5 .2;disc B5121B .5 .5 .11|" +
+            "UGA:v 1B4F9C FFFFFF 1B4F9C;disc B5732A .5 .5 .16|" +
+            "RWA:v C8102E FAD201 1C7C3C|" +
+            "BDI:h C8102E 1C7C3C C8102E;saltire FFFFFF .06;disc FFFFFF .5 .5 .22;disc 8B5A2B .5 .5 .13|" +
+            "ZWE:h 111111 F2C14E 8B1A1A|" +
+            "ZMB:h 1C7C3C;disc F28C28 .5 .5 .25|" +
+            "MWI:h C8102E;disc F28C28 .5 0 .6;disc FFD34D .5 0 .35|" +
+            "TZA:v B5121B B5121B 1C7C3C|" +
+            "SOM:h 4A90D9;moon FFFFFF .5 .5 .26 4A90D9|" +
+            "SOL:h 1C7C3C FFFFFF C8102E|" +
+            "DJI:h 4A90D9 FFFFFF 1C7C3C|" +
+            "NAM:h C8102E 111111 C8102E;disc FFFFFF .5 .5 .13|" +
+            "BWA:h 6DA9D2 FFFFFF 111111 FFFFFF 6DA9D2|" +
+            "LSO:h 1B4F9C FFFFFF 1C7C3C;disc 8B5A2B .5 .5 .13|" +
+            "SWZ:h 1B4F9C F2C14E 8B1A1A F2C14E 1B4F9C|" +
+            "CIV:h F28C28 FFFFFF F28C28;moon 1C7C3C .5 .5 .14 FFFFFF|" +
+            "BFA:v 8B1A1A FFFFFF 8B1A1A;disc 111111 .5 .5 .15|" +
+            "MLI:v 1C7C3C F2C14E 1C7C3C|" +
+            "MRT:h 1C7C3C;moon F2C14E .5 .5 .25 1C7C3C|" +
+            "SEN:h F2C14E 1C7C3C F2C14E;star C8102E .5 .5 .16|" +
+            "GMB:h 1B4F9C F2C14E 1B4F9C|" +
+            "GIN:h FFFFFF 1C7C3C|" +
+            "SLE:h 1C7C3C FFFFFF 4A90D9|" +
+            "LBR:v F2C14E 1C7C3C F2C14E|" +
+            "TGO:h 1C7C3C F2C14E C8102E F2C14E 1C7C3C|" +
+            "CAF:v 8B1A1A F2C14E 111111|" +
+            "CMR:v 1C7C3C C8102E F2C14E|" +
+            "SDS:h 111111 FFFFFF 1C7C3C;tri 1B4F9C|" +
+            "GAB:h 1C7C3C F2C14E 1B4F9C|" +
+            "COG:v FFFFFF 1B4F9C F2C14E|" +
+            "TCD:v 1C7C3C 111111 1C7C3C|" +
+            "NER:h F28C28 F7F7F2 F28C28;disc C8102E .5 .5 .14|" +
+            "GHA:h F2C14E 111111 1C7C3C;disc F2C14E .5 .5 .13|" +
+            "BEN:h FFFFFF;disc 1B4F9C .5 .5 .28;star F2C14E .5 .5 .18|" +
+            "NGA:h 8B1A1A F2C14E 1C7C3C;disc FFFFFF .5 .5 .13|" +
+            "MDG:v FFFFFF C8102E|" +
+            "SAH:h 111111 FFFFFF 1C7C3C;moon C8102E .5 .5 .14 FFFFFF|" +
+            "ERI:h 1C7C3C 4A90D9;tri C8102E|" +
+            "GNB:h F2C14E 1C7C3C C8102E|" +
+            "NZL:h 111111 C8102E;bar FFFFFF .5 .14|" +
+            "AUS:h 111111 B5121B;disc FFD34D .5 .5 .25|" +
+            "PNG:v 111111 C8102E;star F2C14E .5 .5 .22|" +
+            "LKA:h 8B1A1A;disc F2C14E .5 .5 .22;star 8B1A1A .5 .5 .14;bar F2C14E .04 .08;bar F2C14E .96 .08|" +
+            "BRN:h F7E017;moon C8102E .5 .5 .22 F7E017|" +
+            "MYS:h FFFFFF F2C14E 111111|" +
+            "NPL:h C8102E;bar 1B4F9C .03 .06;bar 1B4F9C .97 .06;moon FFFFFF .36 .5 .17 C8102E;disc FFFFFF .66 .5 .13|" +
+            "BTN:h F2C14E F28C28;disc FFFFFF .5 .5 .18|" +
+            "GUY:h 1C7C3C;tri F2C14E|" +
+            "BLZ:v C8102E 111111 F2C14E FFFFFF;disc 1C7C3C .5 .5 .18|" +
+            "TWN:h 4A90D9;disc F2C14E .5 .5 .22|" +
+            "ZAF:h FFFFFF 111111 FFFFFF;disc C8102E .5 .5 .13|" +
+            "FLK:h 1B4F9C FFFFFF 1B4F9C|" +
+            "FJI:h 4A90D9;saltire FFFFFF .05;disc 8B5A2B .5 .5 .16|" +
+            "QAT:v FFFFFF 8D1B3D 8D1B3D|" +
+            "BHR:v FFFFFF C8102E C8102E|" +
+            "ARE:h FFFFFF C8102E FFFFFF|" +
+            "KWT:h C8102E;moon FFFFFF .35 .5 .2 C8102E|" +
+            "URY:h FFFFFF 4A90D9 FFFFFF;disc F2C14E .5 .5 .15|" +
+            "PRY:h C8102E FFFFFF 1B4F9C;disc 1C7C3C .5 .5 .14|" +
+            "SGP:v C8102E FFFFFF C8102E|" +
+            "HKG:h 1B4F9C C8102E;disc FFFFFF .5 .5 .16";
+
+        private const string Flags1962 =
+            "AFG:v 111111 C8102E 1C7C3C;disc FFFFFF .5 .5 .14|" +
+            "MMR:h C8102E;box 1B2A6B .22 .75 .44 .5;star FFFFFF .22 .75 .18|" +
+            "COD:h 1B4F9C;star F2C14E .5 .5 .3|" +
+            "RWA:v C8102E FAD201 1C7C3C|" +
+            "LAO:h C8102E;disc FFFFFF .5 .5 .24|" +
+            "MRT:h 1C7C3C;moon FFD34D .45 .5 .26 1C7C3C;star FFD34D .62 .5 .1|" +
+            "BFA:h 111111 FFFFFF C8102E";
+
         public static readonly List<Era> Eras = new List<Era> { Of1683(), Of1812(), Of1914(), Of1939(), Of1941(), Of1945(), Of1962(), OfToday() };
 
         internal static Dictionary<string, string> Names(string text)
@@ -105,14 +181,22 @@ namespace Wars
             return names;
         }
 
+        // "KEN:h 111111|UGA:v FFFFFF": which flag each country had, for FlagPainter.
+        private static Dictionary<string, string> Flags(string text)
+        {
+            var flags = new Dictionary<string, string>();
+            foreach (string pair in text.Split('|')) flags[pair.Substring(0, 3)] = "draw:" + pair.Substring(4);
+            return flags;
+        }
+
         private static Era Of1683() => new Era
             {
-                Year = 1683, Month = 7, Title = "The Ottoman Empire", PeopleShare = 0.075, MoneyPerMillion = 450, Range = 7f, OldNames = Names(OldLands),
+                Year = 1683, Month = 7, Title = "The Ottoman Empire", PeopleShare = 0.075, MoneyPerMillion = 450, Range = 7f, OldNames = Names(OldLands), Flags = Flags(OldFlags),
                 About = "The Ottoman army stands before Vienna. Sultans, kings and emperors share the world.",
                 Friends = new[] { "AUT POL VNC PAP", "GBR PRT", "TUR FRA" },
                 Wars = new[] { (0, "TUR", "AUT"), (5, "FRA", "ESP"), (14, "RUS", "TUR") },
             }
-            .Add("TUR", "Ottoman Empire", null, 30, 17, 180, 62, "TUR GRC BGR SRB KOS MKD MNE ALB BIH ROU HUN MDA UKR=Odessa+Kherson+Mykolaiv+Zaporizhzhia+Vinnytsia+Khmelnytskyi RUS=Sevastopol+Autonomous_Republic_of_Crimea+Krasnodar_Krai+Republic_of_Adygea HRV@17,45,19.6,46 $LEVANT EGY LBY TUN DZA $HEJAZ CYP CYN GEO ERI")
+            .Add("TUR", "Ottoman Empire", OldOttoman, 30, 17, 180, 62, "TUR GRC BGR SRB KOS MKD MNE ALB BIH ROU HUN MDA UKR=Odessa+Kherson+Mykolaiv+Zaporizhzhia+Vinnytsia+Khmelnytskyi RUS=Sevastopol+Autonomous_Republic_of_Crimea+Krasnodar_Krai+Republic_of_Adygea HRV@17,45,19.6,46 $LEVANT EGY LBY TUN DZA $HEJAZ CYP CYN GEO ERI")
             .Add("AUT", "Habsburg Empire", Habsburg, 8, 8, 90, 60, "AUT CZE SVK SVN HRV@14.9,45.1,17,46.6 HUN@16,46.2,18.05,48 POL=Lower_Silesian_Voivodeship+Opole_Voivodeship+Silesian_Voivodeship HRV=Primorje-Gorski+Lika-Senj")
             .Add("DEU", "German States", Empire, 11, 10, 50, 48, "DEU")
             .Add("PRU", "Brandenburg-Prussia", Prussia, 1.6, 1.8, 35, 62, "DEU=Brandenburg+Berlin+Saxony-Anhalt POL=Warmian-Masurian_Voivodeship $KALININGRAD")
@@ -122,12 +206,12 @@ namespace Wars
             .Add("TUS", "Tuscany", "draw:h C8102E FFFFFF C8102E", 1, 1.3, 8, 42, "ITA=Florence+Siena+Pisa+Livorno+Grosseto+Arezzo+Prato+Pistoia+Lucca+Massa-Carrara")
             .Add("PAP", "Papal States", Papal, 2.2, 2.4, 10, 36, "ITA=Rome+Viterbo+Rieti+Perugia+Terni+Frosinone+Latina+Ancona+Macerata+Fermo+Ascoli_Piceno+Pesaro_and_Urbino+Rimini+Forlì-Cesena+Ravenna+Ferrara+Bologna VAT SMR")
             .Add("ESP", "Spanish Empire", OldSpain, 22, 14, 110, 50, "ESP BEL LUX GIB USA=Navassa_Island $SPANISH_AMERICA ARG URY PRY PHL GUM MNP $SPANISH_WEST $LOMBARDY ITA@13.8,40,19,42.35 ITA@11,36,18,40 ITA@8,38.5,10,41.3 ITA=Teramo+L'Aquila")
-            .Add("PRT", "Portuguese Empire", null, 4.5, 2.8, 30, 46, "PRT BRA $PORTUGUESE IND=Goa")
+            .Add("PRT", "Portuguese Empire", RoyalPortugal, 4.5, 2.8, 30, 46, "PRT BRA $PORTUGUESE IND=Goa")
             .Add("FRA", "Kingdom of France", "draw:h F7F7F2;disc E3B23C .3 .68 .09;disc E3B23C .7 .68 .09;disc E3B23C .5 .3 .09", 21.5, 20, 200, 68, "FRA HTI CAN=Quebec+New_Brunswick+Nova_Scotia+Prince_Edward_Island USA=Louisiana+Illinois+Michigan+Wisconsin+Arkansas+Mississippi LCA DMA GRD")
             .Add("GBR", "England", "draw:h FFFFFF;cross C8102E .5 .18", 9, 10.7, 45, 60, "GBR IRL IMN JEY GGY $THIRTEEN CAN=Newfoundland_and_Labrador JAM BRB BHS BMU ATG KNA MSR AIA VGB CYM TCA SHN")
             .Add("DNK", "Denmark-Norway", null, 1.6, 1.9, 35, 55, "DNK NOR ISL GRL FRO VIR")
             .Add("SWE", "Swedish Empire", null, 2.7, 2.6, 65, 66, "SWE FIN ALD EST LVA POL=West_Pomeranian_Voivodeship")
-            .Add("POL", "Poland-Lithuania", null, 9, 6, 70, 58, "POL=Masovian_Voivodeship+Łódź_Voivodeship+Lublin_Voivodeship+Podlaskie_Voivodeship+Lesser_Poland_Voivodeship+Podkarpackie_Voivodeship+Greater_Poland_Voivodeship+Kuyavian-Pomeranian_Voivodeship+Pomeranian_Voivodeship+Świętokrzyskie_Voivodeship+Lubusz_Voivodeship LTU BLR UKR=Volyn+Rivne+Zhytomyr+Lviv+Ternopil+Ivano-Frankivsk+Cherkasy+Kirovohrad+Zakarpattia+Chernivtsi")
+            .Add("POL", "Poland-Lithuania", OldPoland, 9, 6, 70, 58, "POL=Masovian_Voivodeship+Łódź_Voivodeship+Lublin_Voivodeship+Podlaskie_Voivodeship+Lesser_Poland_Voivodeship+Podkarpackie_Voivodeship+Greater_Poland_Voivodeship+Kuyavian-Pomeranian_Voivodeship+Pomeranian_Voivodeship+Świętokrzyskie_Voivodeship+Lubusz_Voivodeship LTU BLR UKR=Volyn+Rivne+Zhytomyr+Lviv+Ternopil+Ivano-Frankivsk+Cherkasy+Kirovohrad+Zakarpattia+Chernivtsi")
             .Add("RUS", "Tsardom of Russia", null, 14, 9, 140, 50, "RUS@28,49,180,82 RUS=Chukotka_Autonomous_Okrug+Rostov+Volgograd+Astrakhan+Republic_of_Kalmykia+Stavropol_Krai+Republic_of_Dagestan+Chechen_Republic+Republic_of_Ingushetia+Kabardino-Balkaria+Karachay-Cherkess_Republic+Republic_of_North_Ossetia-Alania+Russia UKR=Chernihiv+Sumy+Kharkiv+Poltava+Kyiv+Luhansk+Donetsk+Dnipropetrovsk")
             .More("SWE", "RUS=Leningrad+Saint_Petersburg")
             .Add("IRN", "Safavid Persia", "draw:h 1C7C3C;disc FFD34D .5 .5 .24", 9, 5.5, 70, 50, "IRN AZE ARM AFG")
@@ -150,7 +234,7 @@ namespace Wars
             .Add("KAZ", "Kazakh Khanate", Steppe, 2, 0.9, 60, 48, "KAZ KGZ")
             .Add("UZB", "Bukhara", Bukhara, 2.5, 1.2, 40, 44, "UZB TJK")
             .Add("TKM", "Khiva", Khiva, 0.8, 0.4, 20, 42, "TKM")
-            .Add("MAR", "Morocco", null, 4, 2, 70, 50, "MAR")
+            .Add("MAR", "Morocco", "draw:h C1272D", 4, 2, 70, 50, "MAR")
             .Add("OMN", "Oman", "draw:h C8102E", 0.6, 0.5, 18, 50, "OMN ARE")
             .Add("SAU", "Arabian Tribes", Arab, 1.5, 0.6, 24, 38, "SAU=Eastern+Northern_Borders+Al-Jowf+Najran+Jazan+Riyadh+Al-Qassim+Ha'il")
             .Add("YEM", "Yemen", Yemen, 2.5, 1, 22, 42, "YEM")
@@ -164,7 +248,7 @@ namespace Wars
 
         internal static Era Of1812() => new Era
             {
-                Year = 1812, Month = 6, Title = "Napoleon's wars", PeopleShare = 0.125, MoneyPerMillion = 600, Range = 8f, OldNames = Names(OldLands),
+                Year = 1812, Month = 6, Title = "Napoleon's wars", PeopleShare = 0.125, MoneyPerMillion = 600, Range = 8f, OldNames = Names(OldLands), Flags = Flags(OldFlags),
                 About = "Napoleon rules half of Europe and marches on Russia. Britain rules the seas.",
                 Friends = new[] { "FRA ITA NAP RHN POL DNK CHE", "GBR ESP PRT CAN", "GBR RUS", "GBR SIC", "RUS SWE" },
                 Wars = new[] { (0, "FRA", "GBR"), (0, "FRA", "RUS"), (1, "USA", "CAN"), (9, "PRU", "FRA") },
@@ -194,7 +278,7 @@ namespace Wars
             .Add("IND", "Maratha Empire", Maratha, 70, 38, 180, 50, "IND=Maharashtra+Madhya_Pradesh+Chhattisgarh+Gujarat+Rajasthan+Haryana+Delhi+Uttarakhand+Dadra_and_Nagar_Haveli_and_Daman_and_Diu+Puducherry+Sikkim+Nagaland+Manipur+Mizoram+Arunachal_Pradesh+Lakshadweep+Andaman_and_Nicobar_Islands")
             .Add("SIK", "Sikh Empire", Sikh, 12, 7, 85, 60, "PAK=Punjab IND=Punjab+Jammu_and_Kashmir+Himachal_Pradesh+Chandigarh+Ladakh")
             .Add("HYD", "Hyderabad", "draw:h F2C14E;disc FFFFFF .5 .5 .24", 12, 6, 40, 42, "IND=Telangana")
-            .Add("PRT", "Portuguese Empire", null, 8, 5, 70, 54, "PRT BRA $PORTUGUESE IND=Goa")
+            .Add("PRT", "Portuguese Empire", RoyalPortugal, 8, 5, 70, 54, "PRT BRA $PORTUGUESE IND=Goa")
             .Add("CHN", "Qing Empire", Qing, 370, 225, 800, 46, "CHN MNG TWN $AMUR")
             .Add("JPN", "Tokugawa Japan", null, 31, 20.5, 170, 52, "JPN")
             .Add("KOR", "Joseon", Korea, 13, 7.5, 50, 40, "KOR PRK")
@@ -207,7 +291,7 @@ namespace Wars
             .Add("KGZ", "Kokand", "draw:h FFFFFF;moon C8102E .5 .5 .25 FFFFFF", 2, 1, 30, 42, "KGZ TJK")
             .Add("UZB", "Bukhara", Bukhara, 2.5, 1.3, 35, 42, "UZB")
             .Add("TKM", "Khiva", Khiva, 0.8, 0.4, 18, 42, "TKM")
-            .Add("MAR", "Morocco", null, 4.5, 2.5, 50, 44, "MAR")
+            .Add("MAR", "Morocco", "draw:h C1272D", 4.5, 2.5, 50, 44, "MAR")
             .Add("DZA", "Algiers", "draw:h C8102E 1C7C3C F2C14E", 3, 1.6, 30, 44, "DZA")
             .Add("TUN", "Tunis", null, 1.5, 0.9, 16, 42, "TUN")
             .Add("LBY", "Tripoli", "draw:h C8102E 1C7C3C C8102E", 0.8, 0.5, 14, 42, "LBY")
@@ -273,7 +357,7 @@ namespace Wars
 
         private static Era Of1939() => new Era
             {
-                Year = 1939, Month = 8, Title = "World War 2 begins", PeopleShare = 0.285, MoneyPerMillion = 1300, Range = 22f,
+                Year = 1939, Flags = Flags("AFG:v 111111 C8102E 1C7C3C;disc FFFFFF .5 .5 .14"), Month = 8, Title = "World War 2 begins", PeopleShare = 0.285, MoneyPerMillion = 1300, Range = 22f,
                 About = "Germany is about to attack Poland. Japan is already fighting in China.",
                 Friends = new[] { "DEU ITA SVK", "GBR FRA POL", "GBR CAN AUS NZL ZAF", "RUS MNG" },
                 Wars = new[] { (0, "JPN", "CHN"), (1, "DEU", "POL"), (3, "RUS", "FIN"), (14, "ITA", "GRC"), (22, "DEU", "RUS"), (28, "JPN", "USA") },
@@ -316,7 +400,7 @@ namespace Wars
 
         private static Era Of1941() => new Era
             {
-                Year = 1941, Month = 6, Title = "World War 2 at its height", PeopleShare = 0.29, MoneyPerMillion = 1300, Range = 24f,
+                Year = 1941, Flags = Flags("AFG:v 111111 C8102E 1C7C3C;disc FFFFFF .5 .5 .14"), Month = 6, Title = "World War 2 at its height", PeopleShare = 0.29, MoneyPerMillion = 1300, Range = 24f,
                 About = "Germany holds most of Europe and turns on the Soviet Union. Can you change what happens?",
                 Friends = new[] { "DEU ITA SVK ROU HUN BGR FIN HRV", "DEU JPN", "GBR CAN AUS NZL ZAF", "GBR RUS", "RUS MNG" },
                 Wars = new[] { (0, "DEU", "GBR"), (0, "DEU", "RUS"), (0, "JPN", "CHN"), (6, "JPN", "USA") },
@@ -355,7 +439,7 @@ namespace Wars
 
         private static Era Of1945() => new Era
             {
-                Year = 1945, Month = 9, Title = "After World War 2", PeopleShare = 0.295, MoneyPerMillion = 1200, Range = 40f,
+                Year = 1945, Flags = Flags("AFG:v 111111 C8102E 1C7C3C;disc FFFFFF .5 .5 .14"), Month = 9, Title = "After World War 2", PeopleShare = 0.295, MoneyPerMillion = 1200, Range = 40f,
                 About = "The great war is over and the world is tired. Two giants, America and the Soviet Union, look at each other.",
                 Friends = new[] { "USA GBR FRA CAN AUS NZL BEL NLD", "RUS POL YUG CZE ROU BGR HUN ALB MNG PRK GDR", "USA CHN" },
                 Wars = new[] { (9, "YUG", "GRC"), (57, "PRK", "KOR") },
@@ -396,7 +480,7 @@ namespace Wars
 
         private static Era Of1962() => new Era
             {
-                Year = 1962, Month = 10, Title = "The Cold War", PeopleShare = 0.39, MoneyPerMillion = 1700, Range = 999f,
+                Year = 1962, Flags = Flags(Flags1962), Month = 10, Title = "The Cold War", PeopleShare = 0.39, MoneyPerMillion = 1700, Range = 999f,
                 About = "Soviet missiles are in Cuba, and the whole world holds its breath.",
                 Friends = new[] { "USA GBR FRA DEU ITA CAN BEL NLD LUX DNK NOR ISL PRT GRC TUR", "RUS POL GDR CZE HUN ROU BGR MNG", "RUS CUB", "USA JPN", "USA KOR", "USA TWN", "USA SVM", "CHN PRK", "CHN VNM", "USA AUS NZL", "EGY SYR", "USA PHL" },
                 Wars = new[] { (0, "VNM", "SVM"), (1, "CHN", "IND"), (35, "PAK", "IND"), (56, "ISR", "EGY") },
@@ -431,13 +515,13 @@ namespace Wars
             .Add("ETH", "Ethiopian Empire", Ethiopia, 24, 15, 70, 42, "ETH ERI")
             .Add("SOM", "Somalia", null, 2.9, 3, 10, 36, "SOM SOL")
             .Add("SDN", "Sudan", "draw:h 1B4F9C F2C14E 1C7C3C", 12, 11, 18, 38, "SDN SDS")
-            .Add("EGY", "Egypt", null, 27, 40, 180, 54, "EGY")
-            .Add("SYR", "Syria", null, 4.8, 11, 70, 48, "SYR")
+            .Add("EGY", "Egypt", "draw:h C8102E FFFFFF 111111;star 1C7C3C .36 .5 .13;star 1C7C3C .64 .5 .13", 27, 40, 180, 54, "EGY")
+            .Add("SYR", "Syria", "draw:h 1C7C3C FFFFFF 111111;star C8102E .25 .5 .12;star C8102E .5 .5 .12;star C8102E .75 .5 .12", 4.8, 11, 70, 48, "SYR")
             .Add("ISR", "Israel", null, 2.3, 13, 130, 76, "ISR")
             .Add("JOR", "Jordan", null, 1.7, 3, 45, 48, "JOR")
             .Add("IRN", "Iran", OldPersia, 23, 55, 200, 48, "IRN")
-            .Add("IRQ", "Iraq", null, 7.2, 21, 80, 46, "IRQ")
-            .Add("YEM", "North Yemen", null, 5.4, 5, 20, 38, "YEM=Sa'dah+Hajjah+Al_Jawf+Al_Hudaydah+Ta'izz+Ma'rib+Sanaa+Raymah+Al_Bayda'+'Amran+Ibb+Al_Mahwit+Dhamar")
+            .Add("IRQ", "Iraq", "draw:v 111111 FFFFFF 1C7C3C;star C8102E .5 .5 .26;disc F2C14E .5 .5 .1", 7.2, 21, 80, 46, "IRQ")
+            .Add("YEM", "North Yemen", "draw:h C8102E FFFFFF 111111;star 1C7C3C .5 .5 .14", 5.4, 5, 20, 38, "YEM=Sa'dah+Hajjah+Al_Jawf+Al_Hudaydah+Ta'izz+Ma'rib+Sanaa+Raymah+Al_Bayda'+'Amran+Ibb+Al_Mahwit+Dhamar")
             .Add("ZAF", "South Africa", SouthAfrica, 18, 65, 40, 62, "ZAF NAM")
             .Add("AUS", "Australia", null, 10.7, 95, 60, 72, "AUS PNG NRU NFK HMD")
             .Add("NZL", "New Zealand", null, 2.5, 24, 15, 68, "NZL COK NIU")

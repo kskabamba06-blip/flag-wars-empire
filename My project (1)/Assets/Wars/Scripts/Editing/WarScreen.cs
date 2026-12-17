@@ -13,12 +13,6 @@ namespace Wars
         private enum Kind { OneOnOne, Alliance, Random, Grand }
 
         private static readonly Color[] TeamColors = { new Color(0.86f, 0.16f, 0.22f), new Color(0.16f, 0.42f, 0.95f) };
-        private static readonly string[] StrategyNames = { "Balanced", "Fast attack", "Strong defence", "Guerrilla", "Naval attack", "Air attack" };
-        private static readonly string[] StrategyTips =
-        {
-            "A bit of everything.", "Pushes hard, but is weak when attacked.", "Hard to beat, but slow to take land.",
-            "Loses few troops and is hard to pin down.", "Sends many ships to land behind the enemy.", "Fires many more missiles.",
-        };
         private static readonly List<MapNation> NoNations = new List<MapNation>();
         private static readonly int[] Speeds = { 1, 2, 4, 8 };
 
@@ -69,7 +63,7 @@ namespace Wars
             for (int i = 0; i < 100 && (rival == null || rival == nation); i++) rival = all[UnityEngine.Random.Range(0, all.Count)];
             if (rival == null || rival == nation) { Finish(false); return; }
             var enemy = Fighter.For(rival, 1);
-            enemy.Strategy = (WarStrategy)UnityEngine.Random.Range(0, StrategyNames.Length);
+            enemy.Strategy = (WarStrategy)UnityEngine.Random.Range(0, Ways.Names.Length);
             war.Fighters.Add(enemy);
             editor.Say(nation.Name + " against " + rival.Name + "!");
             StartFighting();
@@ -327,7 +321,7 @@ namespace Wars
         {
             var f = open;
             bool started = war.Started;
-            var r = Dialog(560f, 650f);
+            var r = Dialog(560f, 674f);
             float x = r.x + 30f, w = r.width - 60f, y = r.y + 24f;
             Ui.Flag(new Vector2(x + 34f, y + 20f), 40f, FlagLibrary.Get(f.Nation.Flag));
             Ui.Label(new Rect(x + 84f, y + 2f, w - 84f, 36f), f.Nation.Name, Ui.Title);
@@ -346,14 +340,15 @@ namespace Wars
 
             Ui.Label(new Rect(x, y, w, 24f), "War strategy", Ui.Text);
             y += 28f;
-            for (int i = 0; i < StrategyNames.Length; i++)
+            for (int i = 0; i < Ways.Names.Length; i++)
             {
                 var b = new Rect(x + i % 3 * (w + 8f) / 3f, y + i / 3 * 46f, (w - 16f) / 3f, 40f);
-                if (Ui.IconButton(b, null, StrategyNames[i], (int)f.Strategy == i)) f.Strategy = (WarStrategy)i;
+                if (Ui.IconButton(b, null, Ways.Names[i], (int)f.Strategy == i)) f.Strategy = (WarStrategy)i;
             }
             y += 92f;
-            Ui.Label(new Rect(x, y, w, 24f), StrategyTips[(int)f.Strategy], Ui.Small);
-            y += 36f;
+            Ui.Label(new Rect(x, y, w, 24f), Ways.Tips[(int)f.Strategy], Ui.Small);
+            Ui.Label(new Rect(x, y + 24f, w, 24f), Ways.LandTips[(int)f.Strategy], Ui.Small);
+            y += 60f;
 
             Ui.Label(new Rect(x, y, w, 24f), "In its team", Ui.Text);
             y += 28f;

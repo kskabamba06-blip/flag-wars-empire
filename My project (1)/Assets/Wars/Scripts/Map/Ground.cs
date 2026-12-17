@@ -22,6 +22,7 @@ namespace Wars
             new[] { 0.8f, 1.5f, 45f, 37f, 47.5f, 34f, 50.5f, 31.5f, 53.5f, 29f },                           // Zagros
             new[] { 0.75f, 0.8f, 49f, 37f, 52f, 36f, 55.5f, 36.9f },                                        // Alborz
             new[] { 1f, 1.8f, 66f, 34.5f, 69f, 35.3f, 72f, 36.5f },                                         // Hindu Kush
+            new[] { 0.65f, 1f, 70.3f, 34f, 69.5f, 32f, 67.8f, 30f, 66.5f, 27.5f },                          // Sulaiman
             new[] { 1f, 2f, 72f, 38.5f, 76f, 36f },                                                         // Pamir and Karakoram
             new[] { 1f, 1.6f, 74f, 34.2f, 78f, 31.5f, 83f, 29f, 88f, 27.9f, 93f, 28.2f, 96f, 28.5f },       // Himalaya
             new[] { 0.95f, 4f, 80f, 33.5f, 86f, 32.5f, 92f, 32.5f, 97f, 32f },                              // Tibet
@@ -81,6 +82,22 @@ namespace Wars
                 if (near < wide * wide * 2.25f) most = Mathf.Max(most, high * Mathf.Clamp01(1.5f - Mathf.Sqrt(near) / wide));
             }
             return Mathf.Min(most, 1f);
+        }
+
+        private const int LandWide = 720, LandHigh = 360; // made by Tools/make_land.py from the picture of the Earth
+        private static byte[] land;
+
+        /// <summary>From 0 (open) to 1 (thick forest or jungle).</summary>
+        public static float Forest(Vector2 at) => (LandAt(at) >> 4) / 15f;
+
+        /// <summary>From 0 to 1 (sand and stones only).</summary>
+        public static float Desert(Vector2 at) => (LandAt(at) & 15) / 15f;
+
+        private static int LandAt(Vector2 at)
+        {
+            land ??= Resources.Load<TextAsset>("Earth/land")?.bytes ?? new byte[0];
+            int i = Mathf.Clamp((int)((at.y + 90f) * 2f), 0, LandHigh - 1) * LandWide + Mathf.Clamp((int)((at.x + 180f) * 2f), 0, LandWide - 1);
+            return i < land.Length ? land[i] : 0;
         }
 
         /// <summary>From 0 (green) to 1 (deep snow). season is the part of the year, 0 = the start of January, or less than 0 for no seasons.</summary>

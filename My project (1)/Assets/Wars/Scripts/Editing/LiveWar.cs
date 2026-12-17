@@ -94,7 +94,7 @@ namespace Wars
         public bool Even;
         /// <summary>The part of the year, 0 = the start of January. Less than 0 = it is never winter.</summary>
         public float Season = -1f;
-        /// <summary>Mountains, snow and big cities make it hard to move forward.</summary>
+        /// <summary>Mountains, snow and big cities make it hard to move forward, and each way of fighting has its own good and bad land.</summary>
         public bool Terrain = true;
         /// <summary>Cities that changed hands since somebody last looked. The oldest come first.</summary>
         public readonly List<(City city, Fighter from, Fighter by)> Taken = new List<(City, Fighter, Fighter)>();
@@ -210,12 +210,46 @@ namespace Wars
             }
         }
 
-        // How hard it is to take this place: mountains, deep snow and big cities. 0 = open land in summer.
-        private float Hard(int cell, Fighter attacker)
+        private readonly float[] here = new float[Ways.Lands];
+
+        // How hard it is to take this place: mountains, forests, deep snow and big cities, and whose way of fighting is better on this land.
+        private float Hard(int cell, Fighter attacker, Fighter defender)
         {
             Vector2 at = LandGrid.LonLat(cell);
-            float hard = 1.3f * Ground.Mountain(at) + SnowFor(attacker, at);
-            return guarded.TryGetValue(cell, out var c) && c.Owner != attacker.Number ? hard + 0.45f * c.City.Size : hard;
+            LandAt(cell, here);
+            float hard = 1.3f * here[Ways.Mountains] + 0.2f * here[Ways.Forest] + SnowFor(attacker, at);
+            if (guarded.TryGetValue(cell, out var c) && c.Owner != attacker.Number) hard += 0.45f * c.City.Size;
+            if (attacker.Strategy != defender.Strategy) hard -= Ways.Fit(attacker.Strategy, here) - Ways.Fit(defender.Strategy, here);
+            return hard;
+        }
+
+        private void LandAt(int cell, float[] into)
+        {
+            Ways.At(LandGrid.LonLat(cell), Season, into);
+            if (guarded.TryGetValue(cell, out var c)) into[Ways.City] = Mathf.Min(1f, 0.4f + 0.6f * c.City.Size);
+            for (int i = 0; i < 8 && into[Ways.Coast] == 0f; i++)
+                if (grid.Owner[LandGrid.Step(cell, Around[i].x * 5, Around[i].y * 5)] == 0) into[Ways.Coast] = 0.6f;
+            Ways.FillFlat(into);
+        }
+
+        /// <summary>What the land is like where this country fights now, or null when it has no front on land.</summary>
+        public float[] FrontLand(Fighter f)
+        {
+            float[] sum = null, one = new float[Ways.Lands];
+            int seen = 0;
+            for (int i = 0, step = 1 + front.Count / 400; i < front.Count && seen < 120; i += step)
+            {
+                int cell = front[i];
+                bool near = grid.Owner[cell] == f.Number;
+                for (int k = 0; k < 4 && !near; k++) near = grid.Owner[LandGrid.Step(cell, Around[k].x, Around[k].y)] == f.Number;
+                if (!near || !IsFront(cell)) continue;
+                LandAt(cell, one);
+                sum ??= new float[Ways.Lands];
+                for (int k = 0; k < Ways.Lands; k++) sum[k] += one[k];
+                seen++;
+            }
+            for (int k = 0; sum != null && k < Ways.Lands; k++) sum[k] /= seen;
+            return sum;
         }
 
         private float SnowFor(Fighter f, Vector2 at) => Season < 0f ? 0f : Ground.Snow(at, Season) * (1f - 0.75f * f.Hardy);
@@ -434,7 +468,7 @@ namespace Wars
             var d = Styles[(int)defender.Strategy];
             float stand = Will(defender, cell);
             float better = (float)Math.Log(attacker.Power * a.attack / (guard * d.defence * stand)) * 0.8f;
-            if (Terrain) better -= Hard(cell, attacker);
+            if (Terrain) better -= Hard(cell, attacker, defender);
             if (attacker.Heart >= 0) better -= Mathf.Max(0f, FromHeart(attacker, cell) - attacker.Reach) * 0.5f;
             // Each stretch of the front has its own luck for a while, so pockets form.
             float luck = (Noise(cell % LandGrid.W * 0.045f, cell / LandGrid.W * 0.045f + Clock * 0.06f) - 0.5f) * 4.5f;

@@ -34,7 +34,6 @@ namespace Wars
             "A fair fight. You are saved once if you go bankrupt.",
             "Rich and angry bots, allies who betray you, and nobody saves you.",
         };
-        private static readonly string[] StrategyNames = { "Balanced", "Fast attack", "Strong defence", "Guerrilla", "Naval attack", "Air attack" };
 
         public EditableMap Map { get; private set; }
         public MapEditorView View { get; private set; }
@@ -1014,9 +1013,15 @@ namespace Wars
             Ui.Label(new Rect(x, r.yMax - 84f, w, 66f), "Angry people work less, so you earn less. If they stay furious for too long, they throw you out! Low taxes, hospitals and peace make them happy.", Ui.Small);
         }
 
+        private string landText;
+        private int landMonth;
+        private bool landWar;
+        private WarStrategy landWay, landBest;
+
         private void DrawArmy()
         {
-            var r = Dialog("Army", 680f, 444f, true);
+            bool land = legend == null; // in Face the Legends the land makes no difference
+            var r = Dialog("Army", 680f, land ? 584f : 444f, true);
             var p = Game.Player;
             float x = r.x + 28f, y = r.y + 66f, w = r.width - 56f;
             Ui.Label(new Rect(x, y, w, 26f), "Soldiers: " + Ui.Short(p.Troops) + " of at most " + Ui.Short(Campaign.MostTroops(p)) + "     Strength: " + p.Strength + " of 100", Ui.Text);
@@ -1032,8 +1037,22 @@ namespace Wars
             for (int i = 0; i < 6; i++)
             {
                 var b = new Rect(x + i % 3 * (w + 8f) / 3f, y + i / 3 * 48f, (w - 16f) / 3f, 42f);
-                if (Ui.IconButton(b, null, StrategyNames[i], (int)p.Strategy == i)) p.Strategy = (WarStrategy)i;
+                if (Ui.IconButton(b, null, Ways.Names[i], (int)p.Strategy == i)) p.Strategy = (WarStrategy)i;
             }
+            if (!land) return;
+            y += 104f;
+            Ui.Label(new Rect(x, y, w, 24f), Ways.Tips[(int)p.Strategy], Ui.Small);
+            Ui.Label(new Rect(x, y + 24f, w, 24f), Ways.LandTips[(int)p.Strategy], Ui.Small);
+            if (landText == null || landMonth != Game.Month || landWay != p.Strategy || landWar != Game.AtWar(p))
+            {
+                landMonth = Game.Month;
+                landWay = p.Strategy;
+                landWar = Game.AtWar(p);
+                landText = (landWar ? "Where you fight: " : "Your country: ") + Ways.Describe(Game.LandOf(p));
+                landBest = Game.BestWay(p);
+            }
+            Ui.Label(new Rect(x, y + 60f, w, 26f), landText, Ui.Text);
+            Ui.Label(new Rect(x, y + 88f, w, 26f), "Best way to fight here: " + Ways.Names[(int)landBest], Coloured(Ui.Text, landBest == p.Strategy ? Good : Ui.Accent));
         }
 
         private static bool Choice(float x, ref float y, float w, string icon, string text, string price, bool can)
@@ -1101,7 +1120,7 @@ namespace Wars
 
         private void DrawHelp()
         {
-            var r = Dialog("How to play", 760f, 560f, true);
+            var r = Dialog("How to play", 760f, legend == null ? 620f : 560f, true);
             string[] lines =
             {
                 "You lead " + Game.Player.Name + ". All other countries are bots, and time goes on by itself.",
@@ -1110,6 +1129,7 @@ namespace Wars
                 "Watch your people! High taxes and long wars make them angry, and furious people throw you out.",
                 "Click another country to declare war, make an alliance or send a gift. Click an enemy to ask for peace.",
                 "Allies help you in a war, but an ally can betray you. Keep them happy with gifts.",
+                "Choose how you fight in the Army window. Guerrilla is strong in mountains and forests, and fast attack on flat land and in deserts.",
                 "Win wars to take land. You win the game when you hold " + Mathf.RoundToInt(Game.Goal * 100f) + "% of the world's land.",
                 "The Pause button stops time. Your game is saved when you go to the menu or close the game.",
             };

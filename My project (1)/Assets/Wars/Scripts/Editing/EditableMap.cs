@@ -235,6 +235,10 @@ namespace Wars
                         Population = r.ReadDouble(), GdpMillions = r.ReadDouble(),
                     });
 
+                foreach (var n in map.Nations) // these have no two-letter code, so they have no picture
+                    if (n.Id == "CYN") n.Flag = "draw:h FFFFFF;bar C8102E .14 .08;bar C8102E .86 .08;moon C8102E .42 .5 .22 FFFFFF;star C8102E .62 .5 .1";
+                    else if (n.Id == "SOL") n.Flag = "draw:h 1C7C3C FFFFFF C8102E;star 111111 .5 .5 .15";
+
                 int regionCount = r.ReadInt32();
                 for (int i = 0; i < regionCount; i++)
                 {
@@ -731,6 +735,7 @@ namespace Wars
                 n.Population = Math.Round(p != null && p.People > 0 ? p.People * 1e6 : sum);
                 n.GdpMillions = Math.Round(Math.Max(1, p != null && p.Money > 0 ? p.Money * 1000 : n.Population / 1e6 * era.MoneyPerMillion));
                 if (p == null && era.OldNames.TryGetValue(n.Id, out string old)) { n.Name = old; n.Flag = ""; }
+                if (p == null && era.Flags.TryGetValue(n.Id, out string flag)) n.Flag = flag;
             }
             ShapeVersion++;
         }

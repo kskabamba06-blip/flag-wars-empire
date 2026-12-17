@@ -42,6 +42,8 @@ namespace Wars
         /// <summary>When wars break out, in months after the start. 0 = already on.</summary>
         public (int month, string from, string to)[] Wars = { };
         public Dictionary<string, string> OldNames = new Dictionary<string, string>();
+        /// <summary>The flags of countries that are not in Powers.</summary>
+        public Dictionary<string, string> Flags = new Dictionary<string, string>();
 
         /// <summary>A year as people write it, for example "334 BC".</summary>
         public string YearText(int later = 0)

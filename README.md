@@ -13,7 +13,7 @@ A single-player world map war game with four ways to play:
 - **What If?**: choose any country and watch it try to conquer the whole world by itself. The story is different every time.
 - **World Map Editor**: change the real world, or an old one, and watch live wars between any countries.
 
-The map has real mountains, lakes, sea floor, snow in winter and city lights at night. Mountains, winter and big cities slow armies down (but not in Face the Legends). The game speaks English and Arabic: press the language button on the start screen.
+The map has real mountains, lakes, sea floor, snow in winter and city lights at night. Mountains, winter and big cities slow armies down, and each way of fighting is strong on some land and weak on other land: guerrilla in mountains and forests, fast attack on flat land and in deserts (but not in Face the Legends). The game speaks English and Arabic: press the language button on the start screen.
 
 You hear bombs, guns, cannons, rockets and ships in every war you look at (swords, arrows and catapults in the years before guns), with war music while you fight and calm music in peace. Two buttons at the bottom left turn the sounds and the music off.
 

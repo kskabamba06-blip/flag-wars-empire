@@ -304,7 +304,7 @@ namespace Wars
 
         private void DrawHelp()
         {
-            var r = BigWindow("How it works", 760f, 640f);
+            var r = BigWindow("How it works", 760f, 700f);
             string[] lines =
             {
                 "Click a country to choose it. A small card opens with its flag and name.",
@@ -313,6 +313,7 @@ namespace Wars
                 "In a war, the border moves by itself. More troops, more strength and a good strategy win land.",
                 "Fast attack pushes hard, but is weak when attacked. Strong defence is the opposite.",
                 "Guerrilla loses few troops. Naval attack sends ships. Air attack fires many missiles.",
+                "Guerrilla is strong in mountains and forests, fast attack on flat land and in deserts.",
                 "Take land gives one province at a time to your country. Paint colours a country.",
                 "Undo works for everything, even a whole war.",
             };

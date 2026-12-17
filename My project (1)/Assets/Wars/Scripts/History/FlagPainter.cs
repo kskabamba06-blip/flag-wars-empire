@@ -7,7 +7,7 @@ namespace Wars
     /// Paints simple flags from a line of text, for countries of the past. Example:
     ///   "draw:h FF0000 FFFFFF;star FFD700 .5 .5 .3" = two lying stripes with a star in the middle.
     /// Shapes: h / v (stripes), disc, star, moon, sickle (colour x y size), bar and cross (colour place width),
-    /// saltire (colour width), tri (colour), wave (colour), canton (a country code in the corner).
+    /// box (colour x y width height), saltire (colour width), tri (colour), wave (colour), canton (a country code in the corner).
     /// x and y go from 0 to 1, from the bottom left. Sizes are a part of the flag's height.
     /// </summary>
     public static class FlagPainter
@@ -79,6 +79,7 @@ namespace Wars
                     return;
                 }
                 case "bar": if (Mathf.Abs(v - n[2]) < n[3] / 2f) c = color[1]; return; // a lying bar
+                case "box": if (Mathf.Abs(u - n[2]) < n[4] / 2f && Mathf.Abs(v - n[3]) < n[5] / 2f) c = color[1]; return; // colour, middle x y, width, height
                 case "cross": if (Mathf.Abs((u - n[2]) * wide) < n[3] / 2f || Mathf.Abs(v - 0.5f) < n[3] / 2f) c = color[1]; return;
                 case "saltire": if (Mathf.Abs(v - u) < n[2] || Mathf.Abs(v - 1f + u) < n[2]) c = color[1]; return;
                 case "tri": if (u < 0.4f * (1f - Mathf.Abs(v - 0.5f) * 2f)) c = color[1]; return;

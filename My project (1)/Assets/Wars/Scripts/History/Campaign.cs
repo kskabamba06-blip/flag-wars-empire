@@ -496,6 +496,7 @@ namespace Wars
                 {
                     r.Troops = f.Active + f.Reserve;
                     f.Strength = r.Strength;
+                    if (Legend == null && r != Player && Chance(Difficulty == Difficulty.Easy ? 0.04f : Difficulty == Difficulty.Normal ? 0.15f : 0.4f)) r.Strategy = BestWay(r);
                     f.Strategy = r.Strategy;
                     f.NoShips = NoShipsYet(r);
                     r.WarMonths++;
@@ -528,10 +529,42 @@ namespace Wars
             foreach (var war in Wars.ToArray()) ThinkAboutPeace(war);
         }
 
+        /// <summary>What the land is like where this country fights now. In peace: what its own land is like.</summary>
+        public float[] LandOf(Realm r)
+        {
+            var war = WarOf(r);
+            var f = war?.Find(r.Nation);
+            var land = f != null ? war.FrontLand(f) : null;
+            if (land != null) return land;
+            land = new float[Ways.Lands];
+            var one = new float[Ways.Lands];
+            double all = 0;
+            foreach (var place in r.Nation.Regions)
+            {
+                Ways.At(place.Center, Season, one);
+                double big = Math.Max(1, place.AreaKm2);
+                for (int i = 0; i < land.Length; i++) land[i] = (float)((land[i] * all + one[i] * big) / (all + big));
+                all += big;
+            }
+            return land;
+        }
+
+        public WarStrategy BestWay(Realm r)
+        {
+            var f = WarOf(r)?.Find(r.Nation);
+            return Ways.Best(LandOf(r), Era.Year >= 1939, f != null && f.Cells < f.StartCells * 0.85f);
+        }
+
         private void CheckPlayer()
         {
             var p = Player;
             if (p.Dead) return;
+            if (Legend == null && p.WarMonths > 1 && WarOf(p)?.Find(p.Nation) is Fighter own && WarOf(p).FrontLand(own) is float[] land)
+            {
+                var best = BestWay(p);
+                if (Ways.Fit(p.Strategy, land) < -0.15f && Ways.Fit(best, land) > 0.15f)
+                    Advise("land", "The land is against you", "\"" + Ways.Names[(int)p.Strategy] + "\" is weak on the land where you fight. \"" + Ways.Names[(int)best] + "\" is much better there. You can change it in the Army window.");
+            }
             if (p.Money < DebtLimit(p)) { Bankrupt(p); if (Ending != null) return; }
             else if (p.Money < 0 && p.LastIncome < p.LastCosts)
                 Advise("money", "You ran out of money!", "You are borrowing money now, and you lose more every month. If you owe too much, your country goes bankrupt. " + (AgainstLegend(p) ? "Raise taxes or send some soldiers home." : "Raise taxes, send soldiers home or make peace."));
@@ -1031,7 +1064,7 @@ namespace Wars
             if (f != null)
             {
                 bool losing = f.Cells < f.StartCells * 0.7f;
-                p.Strategy = losing ? WarStrategy.StrongDefence : WarStrategy.FastAttack;
+                p.Strategy = losing ? WarStrategy.StrongDefence : BestWay(p);
                 if (losing && Chance(PeaceChance(p) * 0.3f)) { MakePeace(p); return; }
             }
             if (PlayerShare > Mathf.Max(0.05f, StartShare * 1.3f) && Chance(0.03f + PlayerShare * 0.25f)) SomebodyStopsIt(p);
