@@ -80,10 +80,11 @@
     </ul>
     <p class="small">The old borders are close to the real ones, but not exact.</p>
     <figure><img src="war.jpg" width="1101" height="509" alt="Egypt tries to conquer the world: its army marches into Sudan on a map with real mountains, where every country is filled with its flag"></figure>
-    <h2>New: the land decides how you fight</h2>
+    <h2>New: start a country from zero</h2>
+    <p>Find a real land that nobody wants, like Bir Tawil, with ten people and almost nothing. Give your country a name and a flag. Farm, dig for gold and oil, and mix things to invent glass, swords, tanks and even more. Every few months you must choose, and the game remembers. Ask the world to recognise you, make allies, and be good to every people you rule, or a rebellion can take your whole empire.</p>
+    <figure><img src="zero.jpg" width="1280" height="720" loading="lazy" alt="A young country in the desert: houses, a farm, a market, a laboratory and people walking under their own flag"></figure>
+    <h2>The land decides how you fight</h2>
     <p>Guerrilla is strong in mountains and forests. Fast attack is strong on flat land and in deserts. Strong defence holds cities. The game shows you the best way to fight where you are. And about 60 more countries of the old years have a flag now.</p>
-    <h2>What If?</h2>
-    <p>What if Egypt, Brazil or any other country tried to conquer the world? Choose one and watch. The story is different every time.</p>
     <h2>A real map</h2>
     <p>Real mountains, lakes and sea floor, snow in winter, city lights at night, and 266 big cities. Mountains, winter and big cities slow armies down. The game also speaks Arabic now.</p>
     <h2>The movie of your war</h2>
@@ -100,7 +101,7 @@
     <div class="cols">
       <div><h3>You Against the Bots</h3><p>Build banks and army bases, keep your people happy, make allies and fight wars. Easy, Normal or Hard.</p></div>
       <div><h3>Face the Legends</h3><p>Stand against a great conqueror. Time goes slowly, and the story tells you what really happened.</p></div>
-      <div><h3>What If?</h3><p>Choose any country. It tries to conquer the whole world by itself, and you watch what happens.</p></div>
+      <div><h3>From Zero</h3><p>Build a country from ten people on an empty land. Win with the United Nations, with money or with an empire.</p></div>
       <div><h3>World Map Editor</h3><p>Change borders, flags and names, then watch a live war between any countries.</p></div>
     </div>
     <h2>Controls</h2>
@@ -117,7 +118,7 @@
   <div id="loading"><strong>Flag Wars: Empire</strong><div id="track"><div id="bar"></div></div><p id="note" role="status">Downloading the game</p></div>
 </div>
 <script>
-  const $ = id => document.getElementById(id), DIR = 'game-1.7/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 7812360]], "framework": [["framework.js.unityweb", 90228]], "code": [["code.wasm.unityweb", 12793448]]};
+  const $ = id => document.getElementById(id), DIR = 'game-1.8/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 7858823]], "framework": [["framework.js.unityweb", 90283]], "code": [["code.wasm.unityweb", 12909286]]};
   const canvas = $('unity-canvas'), note = $('note');
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // the right button drags the map
   const keeper = new Promise(ok => { // the helper that keeps the game on this device; never wait long for it
@@ -189,7 +190,7 @@
       note.textContent = 'Starting';
       await createUnityInstance(canvas, {
         dataUrl: link(data), frameworkUrl: link(framework, 'text/javascript'), codeUrl: link(code), streamingAssetsUrl: 'StreamingAssets',
-        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '1.7',
+        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '1.8',
         autoSyncPersistentDataPath: true, cacheControl: () => 'no-store', devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       }, p => { $('bar').style.width = 90 + 10 * p + '%'; });
       $('loading').remove();
