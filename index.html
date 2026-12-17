@@ -33,6 +33,7 @@
   .buttons { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
   .btn { display: inline-block; min-height: 52px; padding: 13px 28px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
   .btn.main { background: var(--accent); border-color: var(--accent); padding-inline: 44px; font-size: 20px; }
+  [hidden] { display: none !important; }
   .btn:hover { filter: brightness(1.12); }
   .btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
   .small { color: var(--muted); font-size: 15px; }
@@ -46,6 +47,13 @@
   figure { margin: 56px 0 0; }
   figure img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
   footer { margin-top: 64px; padding-block: 24px 40px; border-top: 1px solid var(--line); }
+
+  #how { max-width: 440px; width: calc(100% - 32px); padding: 22px 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--text); }
+  #how::backdrop { background: rgba(0,0,0,.65); }
+  #how h2 { margin: 0 0 10px; font-size: 23px; }
+  #how ol { margin: 0 0 18px; padding-inline-start: 24px; }
+  #how li { margin: 8px 0; }
+  #how .btn { width: 100%; }
 
   #game { position: fixed; inset: 0; background: var(--bg); display: none; }
   body.playing { overflow: hidden; }
@@ -67,7 +75,7 @@
     <p>Pick a year, pick a country, and try to rule the world before your allies betray you.</p>
     <div class="buttons">
       <button class="btn main" id="play">Play free</button>
-      <button class="btn" id="install" hidden>Install the app</button>
+      <button class="btn" id="install">Install the app</button>
       <a class="btn" href="https://github.com/kskabamba06-blip/flag-wars-empire/releases/latest">Download for Windows</a>
     </div>
     <p class="small" id="size">No account needed. The first start downloads about 45 MB, so use Wi-Fi. After that you can also play without internet.</p>
@@ -112,6 +120,7 @@
   </main>
   <footer class="small">Your game is saved only in this browser. Earth, mountains and city lights: NASA Earth Observatory and GEBCO. Map data: Natural Earth. Flags: Flagpedia. <a href="https://github.com/kskabamba06-blip/flag-wars-empire">Code on GitHub</a></footer>
 </div>
+<dialog id="how"><h2></h2><ol></ol><button class="btn main" type="button"></button></dialog>
 <div id="game">
   <canvas id="unity-canvas" tabindex="-1"></canvas>
   <div id="turn">Turn your phone sideways to play</div>
@@ -150,9 +159,42 @@
   };
   document.addEventListener('visibilitychange', () => players.forEach(p => (document.hidden ? p.suspend() : p.resume()).catch(() => {})));
 
+  // Installing. Some browsers ask by themselves (Chrome, Edge, Samsung). iPhones never do, so there the button shows the steps.
   let offer;
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; $('install').hidden = false; });
-  $('install').onclick = async () => { offer.prompt(); await offer.userChoice; $('install').hidden = true; };
+  const button = $('install'), arabic = (navigator.language || '').startsWith('ar');
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+  if (navigator.standalone || ['standalone', 'fullscreen'].some(m => matchMedia(`(display-mode: ${m})`).matches)) button.hidden = true; // this is the app already
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; button.hidden = false; });
+  addEventListener('appinstalled', () => { offer = null; button.hidden = false; button.textContent = arabic ? 'تم التثبيت' : 'Installed'; button.disabled = true; });
+  function showSteps() {
+    const phone = apple ? 'apple' : /Android/.test(navigator.userAgent) ? 'android' : 'computer';
+    const steps = {
+      en: { title: 'Install the app', close: 'OK',
+        apple: ['Open this page in Safari.', 'Tap the Share button (a square with an arrow up). If you don\'t see it, tap the three dots first.', 'Scroll down and tap "Add to Home Screen", then "Add".'],
+        android: ['Open this page in Chrome.', 'Tap the three dots at the top right.', 'Tap "Add to Home screen" or "Install app", then "Install".', 'Wait a minute, then look for Flag Wars between your apps.'],
+        computer: ['Open this page in Chrome or Edge.', 'Click the install sign at the right end of the address bar.', 'Is there no sign? Then the app may be installed already.'] },
+      ar: { title: 'تثبيت التطبيق', close: 'حسنًا',
+        apple: ['افتح هذه الصفحة في سفاري (Safari).', 'اضغط زر المشاركة (مربع فيه سهم إلى الأعلى). إن لم تجده فاضغط النقاط الثلاث أولًا.', 'انزل إلى الأسفل واضغط «إضافة إلى الشاشة الرئيسية» ثم «إضافة».'],
+        android: ['افتح هذه الصفحة في كروم (Chrome).', 'اضغط النقاط الثلاث في أعلى الشاشة.', 'اضغط «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق» ثم «تثبيت».', 'انتظر دقيقة ثم ابحث عن Flag Wars بين تطبيقاتك.'],
+        computer: ['افتح هذه الصفحة في كروم أو إيدج.', 'اضغط علامة التثبيت في طرف شريط العنوان.', 'لا توجد علامة؟ ربما التطبيق مثبت من قبل.'] },
+    }[arabic ? 'ar' : 'en'];
+    const box = $('how');
+    box.dir = arabic ? 'rtl' : 'ltr';
+    box.querySelector('h2').textContent = steps.title;
+    box.querySelector('ol').replaceChildren(...steps[phone].map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+    box.querySelector('button').textContent = steps.close;
+    box.querySelector('button').onclick = () => box.close ? box.close() : box.removeAttribute('open');
+    box.showModal ? box.showModal() : box.setAttribute('open', '');
+  }
+  button.onclick = async () => {
+    const ask = offer;
+    offer = null; // a browser lets the page ask only once
+    if (!ask) return showSteps();
+    try {
+      await ask.prompt();
+      if ((await ask.userChoice).outcome === 'accepted') button.textContent = arabic ? 'جارٍ التثبيت، انتظر دقيقة' : 'Installing, wait a minute';
+    } catch (e) { showSteps(); }
+  };
 
   const total = Object.values(FILES).flat().reduce((a, f) => a + f[1], 0);
   let done = 0;
