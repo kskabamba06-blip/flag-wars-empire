@@ -2998,3 +2998,4 @@ A bot leads {0} now. = الآلة تقود {0} الآن.
 {0} asks you. Allies help each other in a war, but an ally can betray you too. = {0} يسألك. الحلفاء يساعدون بعضهم في الحرب، لكن الحليف قد يخونك أيضاً.
 Another player asks you. Allies help each other in a war, but an ally can betray you too. = لاعب آخر يسألك. الحلفاء يساعدون بعضهم في الحرب، لكن الحليف قد يخونك أيضاً.
 {0} said no to an alliance with {1}. = رفضت {0} التحالف مع {1}.
+Room code = رمز الغرفة

@@ -38,6 +38,15 @@ mergeInto(LibraryManager.library, {
 
   WarsNetFree: function (ptr) { _free(ptr); },
 
+  // On a phone the game can't show its own keyboard, so the browser asks instead. Returns 0 when nothing was typed.
+  WarsNetPrompt: function (questionPtr, nowPtr) {
+    var text = window.prompt(UTF8ToString(questionPtr), UTF8ToString(nowPtr));
+    if (text === null || text === undefined) return 0;
+    var size = lengthBytesUTF8(text) + 1, ptr = _malloc(size);
+    stringToUTF8(text, ptr, size);
+    return ptr;
+  },
+
   WarsNetClose__deps: ['$WarsNet'],
   WarsNetClose: function () {
     try { if (WarsNet.socket) WarsNet.socket.close(); } catch (e) {}

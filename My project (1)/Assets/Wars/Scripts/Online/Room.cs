@@ -46,6 +46,19 @@ namespace Wars
 
         private ILink link;
 
+        /// <summary>Lets the person type on a phone in the browser, where the game's own text boxes get no keyboard. Null when it can't, or it was cancelled.</summary>
+        public static string AskInBrowser(string question, string now)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return Application.isMobilePlatform ? BrowserLink.Prompt(question, now) : null;
+#else
+            return null;
+#endif
+        }
+
+        /// <summary>True when text boxes should open the browser's own box (a phone in the browser).</summary>
+        public static bool TypesInBrowser => Application.platform == RuntimePlatform.WebGLPlayer && Application.isMobilePlatform;
+
         public static Room Make() => Open("room?host=1", true);
         public static Room Join(string code) => Open("room?code=" + Uri.EscapeDataString(code.Trim().ToUpperInvariant()), false);
 
@@ -137,6 +150,17 @@ namespace Wars
             [DllImport("__Internal")] private static extern IntPtr WarsNetNext();
             [DllImport("__Internal")] private static extern void WarsNetFree(IntPtr ptr);
             [DllImport("__Internal")] private static extern void WarsNetClose();
+            [DllImport("__Internal")] private static extern IntPtr WarsNetPrompt(string question, string now);
+
+            /// <summary>The browser's own box for typing, for phones. Null when it was cancelled.</summary>
+            internal static string Prompt(string question, string now)
+            {
+                IntPtr p = WarsNetPrompt(question, now ?? "");
+                if (p == IntPtr.Zero) return null;
+                string text = PtrToUtf8(p);
+                WarsNetFree(p);
+                return text;
+            }
 
             private readonly Queue<string> waiting = new Queue<string>(); // sent before the socket was open
             public BrowserLink(string url) => WarsNetOpen(url);

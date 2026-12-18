@@ -77,7 +77,7 @@ namespace Wars
                 return;
             }
             Ui.Label(new Rect(x, y, w, 26f), "Your name", Ui.Text);
-            playerName = GUI.TextField(new Rect(x, y + 30f, w, 46f), playerName ?? "", 20, Ui.Field);
+            playerName = TypeBox(new Rect(x, y + 30f, w, 46f), playerName ?? "", 20, "Your name");
             y += 100f;
             Ui.Label(new Rect(x, y, w, 50f), "One player makes a room and tells the others its code. Everybody picks a country, and then you play in one world: be allies, or fight each other!", Ui.Small);
             y += 64f;
@@ -85,13 +85,25 @@ namespace Wars
             GUI.enabled = named;
             if (Ui.IconButton(new Rect(x, y, w, 56f), "plus", "Make a room", true)) Connect(Room.Make());
             y += 82f;
-            Ui.Label(new Rect(x, y, 260f, 26f), "Or join with a code", Ui.Text);
             GUI.enabled = true;
-            roomCode = GUI.TextField(new Rect(x, y + 30f, w - 220f, 50f), roomCode ?? "", 6, Ui.Field).ToUpperInvariant();
+            Ui.Label(new Rect(x, y, 260f, 26f), "Or join with a code", Ui.Text);
+            roomCode = TypeBox(new Rect(x, y + 30f, w - 220f, 50f), roomCode ?? "", 6, "Room code").ToUpperInvariant();
             GUI.enabled = named && roomCode.Trim().Length >= 4;
             if (Ui.IconButton(new Rect(x + w - 200f, y + 30f, 200f, 50f), "play", "Join", true)) Connect(Room.Join(roomCode));
             GUI.enabled = true;
             if (!named) Ui.Label(new Rect(x, r.yMax - 46f, w, 26f), "Type your name first.", Ui.SmallCentre);
+        }
+
+        // A text box. On a phone in the browser the game gets no keyboard, so a tap opens the browser's own box.
+        private static string TypeBox(Rect r, string now, int most, string question)
+        {
+            if (!Room.TypesInBrowser) return GUI.TextField(r, now, most, Ui.Field);
+            if (GUI.Button(r, now, Ui.Field))
+            {
+                string typed = Room.AskInBrowser(Lang.T(question), now);
+                if (typed != null) now = typed.Trim();
+            }
+            return now.Length > most ? now.Substring(0, most) : now;
         }
 
         private void Connect(Room room)
