@@ -1196,6 +1196,9 @@ namespace Wars
         }
 
         // The player needs most of the land around it: one ship full of soldiers is not enough.
+        public float CapitalShare { get; private set; } // of the land around the legend's capital
+        public int CapitalMonthsLeft => capitalMonths > 0 ? Math.Max(1, HoldCapital - capitalMonths) : 0;
+
         private bool HoldsCapital()
         {
             const int around = 22; // about 2 degrees
@@ -1208,6 +1211,7 @@ namespace Wars
                     land++;
                     if (owner == me) mine++;
                 }
+            CapitalShare = land > 0 ? (float)mine / land : 0f;
             return Map.Grid.Owner[middle] == me && mine > land * 0.7f;
         }
 

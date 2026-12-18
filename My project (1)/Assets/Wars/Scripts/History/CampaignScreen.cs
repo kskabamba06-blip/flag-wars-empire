@@ -740,7 +740,10 @@ namespace Wars
                 int left = Game.MonthsLeft;
                 float home = Game.HomeLeft;
                 Number(new Rect(bar.x + each * 3f, bar.y, each, 64f), "clock", left >= 12 ? left / 12 + " y " + left % 12 + " m left" : left > 0 ? Campaign.Months(left) + " left" : "You survived!",
-                       home < 1f ? "you hold " + Mathf.RoundToInt(home * 100f) + "% of your land" : "survive, or take " + legend.CapitalName, Ui.Ink, home < 0.5f ? Bad : Ui.Soft, Window.World);
+                       home < 1f ? "you hold " + Mathf.RoundToInt(home * 100f) + "% of your land"
+                       : Game.CapitalMonthsLeft > 0 ? "hold " + legend.CapitalName + " " + Game.CapitalMonthsLeft + " more months to win"
+                       : Game.CapitalShare >= 0.05f ? "around " + legend.CapitalName + ": you hold " + Mathf.RoundToInt(Game.CapitalShare * 100f) + "%, you need 71%"
+                       : "survive, or take " + legend.CapitalName, Ui.Ink, home < 0.5f ? Bad : Game.CapitalMonthsLeft > 0 ? Good : Ui.Soft, Window.World);
             }
             else Number(new Rect(bar.x + each * 3f, bar.y, each, 64f), "globe", Percent(Game.PlayerShare) + " of the world", "you win at " + Mathf.RoundToInt(Game.Goal * 100f) + "%", Ui.Ink, Ui.Soft, Window.World);
         }

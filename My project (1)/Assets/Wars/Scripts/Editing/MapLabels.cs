@@ -114,7 +114,7 @@ namespace Wars
                 var r = new Rect(p.x - h * 0.75f, p.y - h / 2f, h * 1.5f, h);
                 if (!always && IsTaken(r)) return;
                 taken.Add(r);
-                if (BallFlags) DrawBall(p, h, flag);
+                if (BallFlags) DrawBall(p, h, flag, n);
                 else Ui.Flag(p, h, flag);
             }
 
@@ -186,10 +186,84 @@ namespace Wars
 
         // ---------- Round flags with eyes ----------
 
-        private void DrawBall(Vector2 centre, float size, Texture2D flag)
+        // Every ball is alive: it bobs and squashes, leans a little, blinks, looks at the mouse,
+        // wobbles when the mouse touches it and jumps for joy when its country is picked.
+        private void DrawBall(Vector2 centre, float size, Texture2D flag, MapNation n)
         {
             if (!balls.TryGetValue(flag, out var ball) || ball == null) balls[flag] = ball = MakeBall(flag);
-            GUI.DrawTexture(new Rect(centre.x - size / 2f, centre.y - size / 2f, size, size), ball);
+            if (eyeWhite == null) eyeWhite = MakeEye();
+            float t = Time.unscaledTime, ph = Phase(n);
+            Vector2 mouse = Event.current != null ? Event.current.mousePosition : centre;
+            bool picked = n == editor.Selected, touched = (mouse - centre).sqrMagnitude < size * size * 0.3f;
+
+            float bob = Mathf.Sin(t * 2.2f + ph); // -1 down, 1 up
+            float lift = bob * size * 0.05f;
+            float squash = -bob * 0.05f; // wider when it lands
+            if (picked)
+            {
+                float hop = Mathf.Abs(Mathf.Sin(t * 4.2f + ph));
+                lift = hop * size * 0.35f;
+                squash = hop < 0.25f ? (0.25f - hop) * 0.6f : -0.06f * hop;
+            }
+            float lean = Mathf.Sin(t * 1.3f + ph * 1.7f) * 5f;
+            if (touched) lean += Mathf.Sin(t * 18f) * 12f;
+
+            // a soft shadow stays on the ground
+            float sw = size * (0.75f - lift / size * 0.4f);
+            var old = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.28f * old.a);
+            GUI.DrawTexture(new Rect(centre.x - sw / 2f, centre.y + size * 0.42f, sw, size * 0.16f), eyeWhite);
+            GUI.color = old;
+
+            float w = size * (1f + squash), h = size * (1f - squash);
+            var body = new Rect(centre.x - w / 2f, centre.y + size / 2f - h - lift, w, h);
+            var keep = GUI.matrix;
+            GUIUtility.RotateAroundPivot(lean, new Vector2(body.center.x, body.yMax));
+            GUI.DrawTexture(body, ball);
+
+            // eyes: look toward the mouse, and blink now and then
+            Vector2 look = mouse - body.center;
+            look = look.sqrMagnitude > 1f ? look.normalized * Mathf.Min(1f, look.magnitude / (size * 3f)) : Vector2.zero;
+            float cycle = 3.2f + (ph % 1f) * 3f, at = (t + ph * 3f) % cycle;
+            float open = at < 0.16f ? Mathf.Abs(at / 0.08f - 1f) : 1f;
+            if (picked) open = 1f;
+            float ew = w * 0.17f, eh = h * 0.22f * Mathf.Max(0.12f, open);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var e = new Vector2(body.center.x + side * w * 0.15f + look.x * w * 0.06f, body.center.y - h * 0.1f + look.y * h * 0.05f);
+                GUI.DrawTexture(new Rect(e.x - ew / 2f, e.y - eh / 2f, ew, eh), eyeLine);
+            }
+            GUI.matrix = keep;
+        }
+
+        private static float Phase(MapNation n)
+        {
+            unchecked
+            {
+                int hsh = 17;
+                foreach (char c in n.Id ?? n.Name ?? "") hsh = hsh * 31 + c;
+                return (hsh & 0xffff) / 65535f * 6.283f;
+            }
+        }
+
+        private static Texture2D eyeWhite, eyeLine;
+
+        // A white oval with a black rim, and a plain soft disc (for the shadow).
+        private static Texture2D MakeEye()
+        {
+            const int n = 48;
+            eyeLine = new Texture2D(n, n) { hideFlags = HideFlags.DontSave, wrapMode = TextureWrapMode.Clamp };
+            var disc = new Texture2D(n, n) { hideFlags = HideFlags.DontSave, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f, d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01((1f - d) * n / 2f);
+                    eyeLine.SetPixel(x, y, (d < 0.78f ? Color.white : Color.black) * new Color(1f, 1f, 1f, 0f) + new Color(0f, 0f, 0f, a));
+                    disc.SetPixel(x, y, new Color(1f, 1f, 1f, a * Mathf.Clamp01(1.2f - d)));
+                }
+            eyeLine.Apply(); disc.Apply();
+            return disc;
         }
 
         private static Texture2D MakeBall(Texture2D flag)
@@ -212,8 +286,6 @@ namespace Wars
                     float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
                     float d = Mathf.Sqrt(dx * dx + dy * dy);
                     Color c = pixels[y * n + x];
-                    float eye = Mathf.Min(Ellipse(dx + 0.3f, dy - 0.2f), Ellipse(dx - 0.3f, dy - 0.2f));
-                    if (eye < 1f) c = eye < 0.82f ? Color.white : Color.black;
                     if (d > 0.9f) c = new Color(0.08f, 0.08f, 0.1f);
                     c.a = Mathf.Clamp01((1f - d) * n / 2f);
                     pixels[y * n + x] = c;
@@ -223,6 +295,5 @@ namespace Wars
             return t;
         }
 
-        private static float Ellipse(float x, float y) => Mathf.Sqrt(x * x / (0.17f * 0.17f) + y * y / (0.22f * 0.22f));
     }
 }

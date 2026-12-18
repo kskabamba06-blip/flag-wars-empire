@@ -2944,3 +2944,5 @@ The castle in the lake = القلعة في البحيرة
 Nobunaga's general Hideyoshi built a dam around the castle of Takamatsu and flooded it. = بنى هيديوشي قائد نوبوناغا سدًا حول قلعة تاكاماتسو وأغرقها.
 The end of the Takeda = نهاية عشيرة تاكيدا
 Spring 1582. Oda armies marched into the mountains of Kai, and the Takeda clan was gone. = ربيع 1582. زحفت جيوش أودا إلى جبال كاي، وانتهت عشيرة تاكيدا.
+hold {0} {1#} more months to win = احتفظ بـ{0} {1} أشهر أخرى لتفوز
+around {0}: you hold {1#}, you need 71% = حول {0}: تملك {1}، وتحتاج 71%

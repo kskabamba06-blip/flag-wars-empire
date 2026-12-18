@@ -131,7 +131,7 @@ namespace Wars
                 About = "He has united Egypt and Syria. He is famous for his courage and for his mercy, and now he wants Jerusalem back.",
                 Rivals = new[] { "CRU", "ANT" },
                 RivalTips = new[] { "Your king is new and your lords quarrel. You have strong castles, but little water in summer.", "Strong castles by the sea, and ships can bring help. He comes for you after Jerusalem." },
-                Power = new[] { 0.45f, 0.5f }, Courage = new[] { 50f, 40f }, ComesAfter = new[] { 5, 17 },
+                Power = new[] { 0.6f, 0.5f }, Courage = new[] { 35f, 35f }, ComesAfter = new[] { 5, 17 },
                 Reach = 18f, Capital = new Vector2(36.3f, 33.5f), CapitalName = "Damascus", Last = 74, MonthSeconds = 14f,
                 EndText = "It is March 1193. Salah al-Din has died in Damascus. He had given so much away that he left almost no money. Your country still stands.",
                 Story = new[]
