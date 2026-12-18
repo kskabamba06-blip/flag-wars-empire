@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Wars
 {
-    public enum Difficulty { Easy, Normal, Hard }
+    public enum Difficulty { Easy, Normal, Hard, Impossible }
     public enum Tax { Low, Normal, High }
     public enum Build { Bank, Base, Hospital }
     public enum Ask { Nothing, Peace, Help, Friends, War }
@@ -177,7 +177,7 @@ namespace Wars
             Player.Tiny = false;
             Player.Rescues = Difficulty == Difficulty.Easy ? 2 : Difficulty == Difficulty.Normal ? 1 : 0;
             if (Difficulty == Difficulty.Easy) { Player.Money *= 2; Player.BaseStrength += 8; Player.Martial *= 1.3f; Player.Troops = Math.Round(Natural(Player)); }
-            if (Difficulty == Difficulty.Hard) Player.Money *= 0.6;
+            if (Difficulty >= Difficulty.Hard) Player.Money *= Difficulty == Difficulty.Impossible ? 0.4 : 0.6;
             Player.Money = Math.Max(Player.Money, 1);
             PlayerShare = ShareOfWorld(Player);
             Story.Look(Map, 0);
@@ -208,7 +208,7 @@ namespace Wars
             Home = new Homeland(this, land, seed);
             Player.Troops = 0;
             PlayerShare = ShareOfWorld(Player);
-            Goal = 0.05f;
+            Goal = Home.LandGoal;
             HistoryHappens();
             foreach (string id in land.Near) if (ById(id) is Realm r) Feel(Player, r, -5f);
             Story.Look(Map, 0);
@@ -267,8 +267,7 @@ namespace Wars
         {
             double part = tax == Tax.Low ? 0.011 : tax == Tax.Normal ? 0.016 : 0.023;
             double work = r.Mood < 25f ? 0.5 : r.Mood < 45f ? 0.85 : 1; // angry people stop working
-            double level = r != Player ? Difficulty == Difficulty.Easy ? 0.85 : Difficulty == Difficulty.Hard ? 1.25 : 1
-                : Difficulty == Difficulty.Easy ? 1.2 : Difficulty == Difficulty.Hard ? 0.9 : 1;
+            double level = r != Player ? new[] { 0.85, 1, 1.25, 1.45 }[(int)Difficulty] : new[] { 1.2, 1, 0.9, 0.8 }[(int)Difficulty];
             return (Economy(r) * part + r.BankIncome) * work * level;
         }
 
@@ -412,14 +411,14 @@ namespace Wars
             }
             Add(r.Tax == Tax.Low ? 14f : r.Tax == Tax.High ? -22f : 0f, r.Tax == Tax.Low ? "low taxes" : "high taxes");
             Add(Mathf.Min(24f, 24f * r.Hospitals / (r.Hospitals + 2f)), "hospitals");
-            float tired = r != Player || Difficulty == Difficulty.Normal ? 1f : Difficulty == Difficulty.Easy ? 0.7f : 1.2f;
+            float tired = r != Player || Difficulty == Difficulty.Normal ? 1f : Difficulty == Difficulty.Easy ? 0.7f : Difficulty == Difficulty.Hard ? 1.2f : 1.4f;
             if (AgainstLegend(r)) tired = 0.55f;
             if (AtWar(r)) Add(-Mathf.Min(30f, 5f + r.WarMonths * 0.6f) * tired, "tired of war");
             if (r.Money < 0) Add(-16f, "the country is in debt");
             if (r == Player && r.Money > Economy(r) * 0.6) Add(-(float)Math.Min(28, (r.Money / Economy(r) - 0.6) * 12), "you keep too much money for yourself");
             double extra = r.Troops / Natural(r) - 1.3;
             if (extra > 0) Add(-(float)Math.Min(16, extra * 22), "too many soldiers");
-            if (r == Player && Difficulty == Difficulty.Hard) Add(-5f, "a hard life");
+            if (r == Player && Difficulty >= Difficulty.Hard) Add(Difficulty == Difficulty.Hard ? -5f : -10f, Difficulty == Difficulty.Hard ? "a hard life" : "a very hard life");
             if (r == Player && Difficulty == Difficulty.Easy) Add(6f, "an easy life");
             return Mathf.Clamp(goal, 0f, 100f);
         }
@@ -498,6 +497,7 @@ namespace Wars
                     r.Troops = f.Active + f.Reserve;
                     f.Strength = r.Strength;
                     if (Legend == null && r != Player && Chance(Difficulty == Difficulty.Easy ? 0.04f : Difficulty == Difficulty.Normal ? 0.15f : 0.4f)) r.Strategy = BestWay(r);
+                    if (!CanUse(r, r.Strategy)) r.Strategy = WarStrategy.Balanced;
                     f.Strategy = r.Strategy;
                     f.NoShips = NoShipsYet(r);
                     r.WarMonths++;
@@ -556,10 +556,24 @@ namespace Wars
             return land;
         }
 
+        /// <summary>Whether this country can fight this way now: the year must fit, and in From Zero the player must have invented it.</summary>
+        public bool CanUse(Realm r, WarStrategy way)
+        {
+            if (Home == null || r != Player) return Ways.Allowed(way, YearNow);
+            return way switch
+            {
+                WarStrategy.AirAttack => Home.Knows("Aircraft"),
+                WarStrategy.Drones => Home.Knows("Drone"),
+                WarStrategy.Trenches => Home.Knows("Guns"),
+                WarStrategy.Cavalry => !Home.Knows("Tank"),
+                _ => true,
+            };
+        }
+
         public WarStrategy BestWay(Realm r)
         {
             var f = WarOf(r)?.Find(r.Nation);
-            return Ways.Best(LandOf(r), Era.Year >= 1939, f != null && f.Cells < f.StartCells * 0.85f);
+            return Ways.Best(LandOf(r), w => CanUse(r, w), f != null && f.Cells < f.StartCells * 0.85f);
         }
 
         private void CheckPlayer()
@@ -676,6 +690,7 @@ namespace Wars
             Nation = r.Nation, Side = side, Strength = r.Strength, Strategy = r.Strategy,
             Active = Math.Round(r.Troops * 0.7), Reserve = Math.Round(r.Troops * 0.3),
             Stand = r.Courage, Core = r == Player && Legend != null ? Legend.HomeOf(r.Nation.Id) : default,
+            Riders = Home != null && r == Player ? (Home.Knows("Guns") ? 0.8f : 1.45f) : -1f,
             Lead = r.Lead, Heart = r.IsLegend ? LandGrid.CellAt(Legend.Capital) : -1, Reach = r.IsLegend ? Legend.Reach : 999f, Follows = Foe != null && AreFriends(r, Foe), NoShips = NoShipsYet(r),
         };
 
@@ -824,7 +839,7 @@ namespace Wars
                 else { theirs += power; land += f.Cells / (double)Math.Max(1, f.StartCells); count++; }
             }
             double chance = 0.25 + 0.5 * (ours / Math.Max(1, theirs) - 0.8) + 0.8 * (1 - land / Math.Max(1, count)) + war.Clock / MonthSeconds * 0.012;
-            return Mathf.Clamp01((float)chance - (Difficulty == Difficulty.Hard && r == Player ? 0.15f : 0f));
+            return Mathf.Clamp01((float)chance - (Difficulty >= Difficulty.Hard && r == Player ? (Difficulty == Difficulty.Hard ? 0.15f : 0.25f) : 0f));
         }
 
         /// <summary>After a "no" the player must wait a few months before asking again. For peace, ask with the player's own country.</summary>
@@ -847,7 +862,7 @@ namespace Wars
         // A player who is losing badly can give up the land that is lost instead of the whole country: often on easy, sometimes on normal, never on hard.
         private void OfferMercy()
         {
-            if (Difficulty == Difficulty.Hard || Legend != null || Month < nextMercy) return;
+            if (Difficulty >= Difficulty.Hard || Legend != null || Month < nextMercy) return;
             var me = WarOf(Player)?.Find(Player.Nation);
             if (me == null || me.Cells > me.StartCells * 0.45 && me.Active + me.Reserve > me.StartTroops * 0.12) return;
             nextMercy = Month + (Difficulty == Difficulty.Easy ? 6 : 60);
@@ -899,7 +914,7 @@ namespace Wars
                 if (!x.Dead && x != a && x != b && Feeling(a, x) < -40f && Feeling(b, x) < -40f) { chance += 0.25f; break; } // the same enemy
             chance -= 0.08f * Mathf.Max(0, FriendsOf(a).Count - 2);
             if (Difficulty == Difficulty.Easy) chance += 0.15f;
-            if (Difficulty == Difficulty.Hard) chance -= 0.15f;
+            if (Difficulty >= Difficulty.Hard) chance -= Difficulty == Difficulty.Hard ? 0.15f : 0.25f;
             if (Home != null && (a == Player || b == Player)) // nobody makes an alliance with a village
                 chance = Home.Knows(a == Player ? b : a) ? chance * Mathf.Clamp01(Mathf.Log10((float)Math.Max(1, Home.S.People)) / 5f) : 0f;
             return Mathf.Clamp01(chance);
@@ -964,7 +979,7 @@ namespace Wars
             }
             if (war) return;
 
-            float eager = Difficulty == Difficulty.Easy ? 0.4f : Difficulty == Difficulty.Hard ? 1.9f : 1f;
+            float eager = new[] { 0.4f, 1f, 1.9f, 2.6f }[(int)Difficulty];
             if (Legend != null) eager *= 0.5f; // the story is about the legend
             if (Chance(0.02f)) LookForFriend(r);
             if (Legend == null && AreFriends(r, Player) && MayBetray(r, eager)) return;
@@ -1030,7 +1045,7 @@ namespace Wars
                 double help = 0;
                 foreach (var f in FriendsOf(x)) help += Might(f) * 0.4;
                 double score = Might(r) / Math.Max(1, Might(x) + help) * (1 - Feeling(x, r) / 150.0) * (0.7 + random.NextDouble() * 0.6);
-                if (x == Player) score *= 0.75 + 0.25 * eager;
+                if (x == Player) score *= (0.75 + 0.25 * eager) * (Home == null ? 1 : 1 - 0.08 * Mathf.Min(8, Home.S.Levels[(int)Place.MissileBase]));
                 score = Math.Min(score, 3 + random.NextDouble());
                 if (score <= bestScore) continue;
                 bestScore = score;
@@ -1321,7 +1336,7 @@ namespace Wars
         }
 
         /// <summary>Goes on with a saved game. The map must already show the saved borders, with its grid in step.</summary>
-        public Campaign(EditableMap map, Era era, Saved s) : this(map, era, (Difficulty)Mathf.Clamp(s.difficulty, 0, 2), 0, Legend.Find(s.legend), s.fromZero)
+        public Campaign(EditableMap map, Era era, Saved s) : this(map, era, (Difficulty)Mathf.Clamp(s.difficulty, 0, 3), 0, Legend.Find(s.legend), s.fromZero)
         {
             Month = Mathf.Max(0, s.month);
             Story = Chronicle.From(s.story);
@@ -1335,7 +1350,7 @@ namespace Wars
                 var r = ById(x.id);
                 if (r == null) continue;
                 r.Money = x.money; r.Troops = Math.Max(0, x.troops); r.StartArmy = Math.Max(0, x.startArmy); r.Mood = x.mood; r.Martial = x.martial; r.Tax = (Tax)Mathf.Clamp(x.tax, 0, 2);
-                r.Strategy = (WarStrategy)Mathf.Clamp(x.strategy, 0, 5); r.Training = x.training; r.BaseStrength = x.strength;
+                r.Strategy = (WarStrategy)Mathf.Clamp(x.strategy, 0, Ways.Names.Length - 1); r.Training = x.training; r.BaseStrength = x.strength;
                 if (x.people > 0) r.FirstPeople = x.people;
                 r.AngryMonths = x.angry; r.Rescues = x.rescues; r.PeaceSince = x.peace; r.AskAgain = x.ask; r.Dead = x.dead;
             }

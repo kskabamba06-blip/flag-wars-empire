@@ -6,7 +6,7 @@ namespace Wars
 {
     public enum Stuff { Food, Water, Wood, Stone, Sand, Iron, Coal, Oil, Gold }
     public enum Job { Farmer, Water, Gatherer, Miner, Builder, Scientist, Soldier }
-    public enum Place { Houses, Farm, Well, Workshop, Lab, Clinic, Market, Barracks }
+    public enum Place { Houses, Farm, Well, Workshop, Lab, Clinic, Market, Barracks, Wall, Armoury, Range, TankFactory, Airfield, Port, MissileBase }
     public enum Law { School, OpenBorders, Faith, Share, Duty }
 
     /// <summary>
@@ -15,12 +15,16 @@ namespace Wars
     /// </summary>
     public partial class Homeland
     {
-        public const int Parts = 10, TilesWide = 8, TilesHigh = 5, MostLevel = 16;
+        public const int Parts = 10, TilesWide = 8, TilesHigh = 5, MostLevel = 16, Places = 15, FirstArmy = 7;
         private static readonly double[] Rooms = { 12, 20, 40, 80, 160, 320, 700, 1500, 3500, 8000, 20000, 50000, 120000, 300000, 800000, 2e6, 6e6 };
         public static readonly string[] JobNames = { "Farmers", "Water carriers", "Gatherers", "Miners", "Builders", "Scientists", "Soldiers" };
         public static readonly string[] JobTips = { "They make food.", "They bring water.", "They find wood, stone and sand.", "They dig out iron, coal, oil and gold. First you must find some!", "They put up buildings.", "They collect ideas. You need ideas to invent.", "They protect your country." };
-        public static readonly string[] PlaceNames = { "Houses", "Farm", "Well", "Workshop", "Laboratory", "Clinic", "Market", "Barracks" };
-        public static readonly string[] PlaceTips = { "Room for more people.", "More food from every farmer.", "More water from every carrier.", "Gatherers, miners and builders work faster.", "More ideas from every scientist.", "Healthy and happy people.", "More money, and better prices.", "Stronger soldiers." };
+        public static readonly string[] PlaceNames = { "Houses", "Farm", "Well", "Workshop", "Laboratory", "Clinic", "Market", "Barracks", "Wall and towers", "Armoury", "Shooting range", "Tank factory", "Airfield", "Navy port", "Missile base" };
+        public static readonly string[] PlaceTips = { "Room for more people.", "More food from every farmer.", "More water from every carrier.", "Gatherers, miners and builders work faster.", "More ideas from every scientist.", "Healthy and happy people.", "More money, and better prices.", "Stronger soldiers.",
+            "Soldiers hold out longer.", "Better weapons: stronger soldiers.", "New soldiers are trained faster.", "Better and cheaper tanks.", "Planes help: you lose fewer soldiers.", "More money from trade over the sea.", "Enemies are afraid to attack you." };
+        // The army buildings need an invention first.
+        private static readonly string[] PlaceNeeds = { "Bricks", "Sword", "Guns", "Tank", "Aircraft", "Ship", "Missile" };
+        private static readonly string[] PlaceLocked = { "Invent bricks first.", "Invent the sword first.", "Invent guns first.", "Invent the tank first.", "Invent the aircraft first.", "Invent the ship first.", "Invent the missile first." };
         public static readonly string[] StuffNames = { "Food", "Water", "Wood", "Stone", "Sand", "Iron", "Coal", "Oil", "Gold" };
         public static readonly double[] Worth = { 8, 4, 12, 9, 5, 40, 30, 80, 1500 }; // dollars
         public static readonly string[] LawNames = { "Free school", "Open borders", "Every faith is respected", "Food for the poor", "Everyone serves in the army" };
@@ -57,7 +61,7 @@ namespace Wars
             public double People = 10, Ideas, Soldiers;
             public double[] Have = { 80, 80, 12, 12, 8, 0, 0, 0, 0 };
             public int[] Jobs = { 4, 2, 2, 0, 1, 1, 0 };
-            public int[] Levels = new int[8];
+            public int[] Levels = new int[Places];
             public int Building = -1, Wonder = -1, WonderStep, Green;
             public double WorkLeft, WorkAll;
             public List<string> Known = new List<string>(), Tried = new List<string>(), Friendly = new List<string>(), Used = new List<string>();
@@ -102,7 +106,7 @@ namespace Wars
             Land = land;
             random = seed == 0 ? new System.Random() : new System.Random(seed);
             S = new State { Land = land.Id };
-            double more = game.Difficulty == Difficulty.Easy ? 1.6 : game.Difficulty == Difficulty.Hard ? 0.7 : 1;
+            double more = new[] { 1.6, 1, 0.7, 0.5 }[(int)game.Difficulty];
             for (int i = 0; i < S.Have.Length; i++) S.Have[i] = Math.Round(S.Have[i] * more * (land.Cold && i < 3 ? 1.6 : 1));
             S.Levels[(int)Place.Houses] = S.Levels[(int)Place.Well] = 1;
             S.Known.AddRange(Inventions.Nature);
@@ -117,6 +121,11 @@ namespace Wars
             S = saved;
             Land = FreeLand.Find(saved.Land) ?? FreeLand.All[0];
             random = new System.Random();
+            if (S.Levels.Length < Places) // saved before there were army buildings; the wonder had number 8 then
+            {
+                if (S.Building == 8) S.Building = WonderPlace;
+                Array.Resize(ref S.Levels, Places);
+            }
         }
 
         // ---------- People ----------
@@ -261,6 +270,7 @@ namespace Wars
             if (S.Fitnah.On) Add(-10f, "the fitnah");
             if (Me.Money < 0) Add(-14f, "the country is in debt");
             if (game.Difficulty == Difficulty.Hard) Add(-5f, "a hard life");
+            if (game.Difficulty == Difficulty.Impossible) Add(-10f, "a very hard life");
             if (game.Difficulty == Difficulty.Easy) Add(6f, "an easy life");
             return Mathf.Clamp(goal, 0f, 100f);
         }
@@ -271,7 +281,7 @@ namespace Wars
 
         /// <summary>Dollars that one person brings the country in a month.</summary>
         public double PerPerson => 14 * (1 + 0.3 * Invented) * LevelHelp(Place.Market, 0.1) * (0.6 + Math.Min(1.0, Recognised / 70.0)) * (Knows("Truck") ? 1.15 : 1) * (Knows("Ship") ? 1.15 : 1)
-                                   * (1 + 0.2 * S.Firsts) * (1 + 0.05 * S.WonderStep) * Happy;
+                                   * (1 + 0.2 * S.Firsts) * (1 + 0.05 * S.WonderStep) * LevelHelp(Place.Port, 0.04) * Happy;
         private double TaxPart => Me.Tax == Tax.Low ? 0.75 : Me.Tax == Tax.High ? 1.35 : 1;
 
         public double Income()
@@ -313,6 +323,7 @@ namespace Wars
             int level = S.Levels[(int)place];
             if (S.Building >= 0) return "Your builders are busy.";
             if (level >= MostLevel || place == Place.Houses && Rooms[level] >= Land.Room) return "Nothing can make it better.";
+            if (place > Place.Barracks && !Knows(PlaceNeeds[place - Place.Wall])) return PlaceLocked[place - Place.Wall];
             if (level >= 4 && !Knows("Bricks")) return "Invent bricks first.";
             if (level >= 8 && !Knows("Steel")) return "Invent steel first.";
             if (level >= 11 && !Knows("Electricity")) return "Invent electricity first.";
@@ -332,7 +343,7 @@ namespace Wars
             return true;
         }
 
-        public const int WonderPlace = 8;
+        public const int WonderPlace = 20;
         public double WonderPrice => Math.Max(400, Math.Round(S.People * 1.6));
 
         public string WhyNoWonder()
@@ -384,6 +395,8 @@ namespace Wars
             {
                 S.Levels[S.Building]++;
                 game.News.Add("Ready: " + PlaceNames[S.Building] + ", level " + S.Levels[S.Building] + ".");
+                if (S.Building == 0 && S.Levels[0] == TownLevel) Print("A town now!", Me.Name + " is not a village any more. It has roads now, and a palace for its leaders.");
+                if (S.Building == 0 && S.Levels[0] == CityLevel) Print("A real city!", "Tall houses, busy roads and lights everywhere. The village of ten people is a city now.");
             }
             S.Building = -1;
         }
@@ -495,6 +508,8 @@ namespace Wars
             else game.News.Add("You can make something new: " + t.Name + ".");
         }
 
+        public const int TownLevel = 4, CityLevel = 8, StadiumLevel = 10;
+
         private Thing NextThing()
         {
             Thing best = null;
@@ -532,7 +547,7 @@ namespace Wars
 
         public double TradePrice(Stuff s, bool buy)
         {
-            double known = Math.Min(1.0, Recognised / 40.0), market = Math.Min(0.2, S.Levels[(int)Place.Market] * 0.03);
+            double known = Math.Min(1.0, Recognised / 40.0), market = Math.Min(0.24, S.Levels[(int)Place.Market] * 0.03 + S.Levels[(int)Place.Port] * 0.02);
             double part = buy ? 2.0 - 0.7 * known - market : 0.5 + 0.35 * known + market * 0.5;
             return Lot(s) * Worth[(int)s] * part / 1e6;
         }
@@ -559,8 +574,9 @@ namespace Wars
             }
         }
         /// <summary>A tank is best when its gun and its armour fit its size.</summary>
-        public int TankHelp => S.Tank.Made ? 2 + (S.Tank.Gun == S.Tank.Size ? 2 : 0) + (S.Tank.Armour == S.Tank.Size ? 2 : 0) + S.Tank.Size : 0;
-        public int Strength => Mathf.Clamp(Weapon + TankHelp + S.Levels[(int)Place.Barracks], 1, 100);
+        public int TankHelp => S.Tank.Made ? 2 + (S.Tank.Gun == S.Tank.Size ? 2 : 0) + (S.Tank.Armour == S.Tank.Size ? 2 : 0) + S.Tank.Size + Mathf.Min(6, S.Levels[(int)Place.TankFactory]) : 0;
+        private int Lv(Place p) => S.Levels[(int)p];
+        public int Strength => Mathf.Clamp(Weapon + TankHelp + Lv(Place.Barracks) + Lv(Place.Armoury) + Lv(Place.Range) / 2 + Lv(Place.Airfield) + Lv(Place.MissileBase) / 2, 1, 100);
         public double WorkingAway => S.WorkAwayUntil > game.Month ? S.WorkAway : 0;
         public double MostSoldiers => Math.Max(0, Workers(Job.Soldier) * (S.Laws[(int)Law.Duty] ? 2 : 1) - WorkingAway);
 
@@ -570,17 +586,17 @@ namespace Wars
             if (f != null)
             {
                 double now = f.Active + f.Reserve, lost = Math.Max(0, S.Soldiers - now);
-                S.People = Math.Max(1, S.People - lost * (Knows("Shield") ? 0.6 : 0.8));
+                S.People = Math.Max(1, S.People - lost * (Knows("Shield") ? 0.6 : 0.8) * (1 - 0.04 * Mathf.Min(8, Lv(Place.Airfield))));
                 S.Soldiers = now;
             }
-            double missing = MostSoldiers - S.Soldiers, more = Math.Abs(missing) < 8 ? missing : missing * 0.15;
+            double missing = MostSoldiers - S.Soldiers, more = Math.Abs(missing) < 8 ? missing : missing * (0.15 + (missing > 0 ? 0.04 * Mathf.Min(8, Lv(Place.Range)) : 0));
             S.Soldiers = Math.Max(0, S.Soldiers + more);
             if (f != null) f.Reserve = Math.Max(0, f.Reserve + more);
             Me.Troops = Math.Floor(S.Soldiers);
             Me.BaseStrength = Strength;
             Me.Lead = 1.15f + (S.Traps > game.Month ? 0.5f : 0f) + 0.2f * S.Leaders.FindAll(p => p.Hero != "" && p.Talent == (int)Job.Soldier).Count;
-            Me.Courage = 1.5f + (S.Tunnels > game.Month ? 3f : 0f);
-            if (f != null) { f.Strength = Strength; f.Lead = Me.Lead; f.Stand = Me.Courage; f.Strategy = Me.Strategy; }
+            Me.Courage = 1.5f + (S.Tunnels > game.Month ? 3f : 0f) + 0.25f * Mathf.Min(8, Lv(Place.Wall));
+            if (f != null) { f.Strength = Strength; f.Lead = Me.Lead; f.Stand = Me.Courage; f.Strategy = Me.Strategy; f.Riders = Knows("Guns") ? 0.8f : 1.45f; }
         }
 
         public double TrapPrice => Math.Max(20, Math.Round(S.People * 0.5));
@@ -623,7 +639,7 @@ namespace Wars
             return "They were waiting for you. You lost " + Ui.Short(Math.Max(1, Math.Round(own))) + " soldiers.";
         }
 
-        public double TankPrice => Math.Max(20, Math.Round(S.People * 0.12 * (3 + S.Tank.Size + S.Tank.Gun + S.Tank.Armour)));
+        public double TankPrice => Math.Max(20, Math.Round(S.People * 0.12 * (3 + S.Tank.Size + S.Tank.Gun + S.Tank.Armour) * (1 - 0.06 * Mathf.Min(8, Lv(Place.TankFactory)))));
 
         public bool MakeTank()
         {
@@ -696,7 +712,7 @@ namespace Wars
         {
             var p = Me;
             p.AngryMonths = p.Mood < 14f ? p.AngryMonths + 1 : 0;
-            int patience = game.Difficulty == Difficulty.Easy ? 14 : game.Difficulty == Difficulty.Normal ? 10 : 6;
+            int patience = new[] { 14, 10, 6, 4 }[(int)game.Difficulty];
             if (p.AngryMonths > 0) Warn("furious", "Your people are furious!", "If they stay so angry, they throw you out! Look in the Laws window to see why.");
             if (p.AngryMonths >= patience) { game.Finish(false, "The people were so angry that they threw you out."); return; }
             if (p.Money < 0) Warn("debt", "You ran out of money!", "Sell something in the market, raise taxes or have fewer soldiers. If you owe too much, your country goes bankrupt.");

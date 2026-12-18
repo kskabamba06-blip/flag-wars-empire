@@ -7,7 +7,12 @@ namespace Wars
     // The new country and the world around it: who recognises it, spies, conquered peoples and the fitnah.
     public partial class Homeland
     {
-        public const int ToJoinUn = 100; // countries that must recognise you
+        // What it takes to win: all three. Each level needs more.
+        public int ToJoinUn => new[] { 70, 100, 120, 140 }[(int)game.Difficulty]; // countries that must recognise you
+        public double RichPeople => new[] { 250000.0, 500000, 1000000, 2000000 }[(int)game.Difficulty];
+        public int RichPlace => game.Difficulty == Difficulty.Easy ? 3 : 1; // the place in the row of the richest people
+        public float LandGoal => new[] { 0.03f, 0.05f, 0.07f, 0.1f }[(int)game.Difficulty];
+        public int GoalsDone => (S.WonUn ? 1 : 0) + (S.WonRich ? 1 : 0) + (S.WonEmpire ? 1 : 0);
 
         // ---------- The world gets to know you ----------
 
@@ -212,7 +217,7 @@ namespace Wars
             float calm = 0f;
             foreach (var f in S.Folks) calm += f.Calm / S.Folks.Count;
             if (S.Folks.Count == 0 || s.LostCount == 0) { EndFitnah(); return; }
-            float speed = Mathf.Clamp(0.62f - calm / 130f - (s.Found ? 0.22f : 0f), 0.08f, 0.6f) * (game.Difficulty == Difficulty.Easy ? 0.7f : game.Difficulty == Difficulty.Hard ? 1.25f : 1f);
+            float speed = Mathf.Clamp(0.62f - calm / 130f - (s.Found ? 0.22f : 0f), 0.08f, 0.6f) * new[] { 0.7f, 1f, 1.25f, 1.45f }[(int)game.Difficulty];
             for (int tries = 0; tries < 1 + s.LostCount / 4; tries++)
                 if (Chance(speed)) Spread(s);
             if (calm > 55f && Chance(0.35f)) Free(1);
@@ -319,21 +324,36 @@ namespace Wars
 
         private void CheckWin()
         {
-            if (!S.WonEmpire && game.PlayerShare >= game.Goal)
+            if (!S.WonEmpire && game.PlayerShare >= LandGoal)
             {
                 S.WonEmpire = true;
-                game.Finish(true, "From ten people to an empire! " + Me.Name + " holds " + Mathf.RoundToInt(game.PlayerShare * 100f) + "% of the world's land.");
+                Reached("An empire!", Me.Name + " holds " + Mathf.RoundToInt(game.PlayerShare * 100f) + "% of the world's land.");
             }
-            else if (!S.WonUn && Recognised >= ToJoinUn)
+            if (!S.WonUn && Recognised >= ToJoinUn)
             {
                 S.WonUn = true;
-                game.Finish(true, "The United Nations said yes! " + Recognised + " countries recognise " + Me.Name + ", and your flag flies with all the others.");
+                Reached("The United Nations said yes!", Recognised + " countries recognise " + Me.Name + ", and your flag flies with all the others.");
             }
-            else if (!S.WonRich && S.People >= 500000 && RichRank == 1)
+            if (!S.WonRich && AllPeople >= RichPeople && RichRank <= RichPlace)
             {
                 S.WonRich = true;
-                game.Finish(true, "The people of " + Me.Name + " are the richest in the world now. It all began with ten people and nothing.");
+                Reached("The richest people in the world!", "The people of " + Me.Name + " are among the richest in the world now.");
             }
+            if (GoalsDone == 3 && !S.Used.Contains("won all"))
+            {
+                S.Used.Add("won all");
+                game.Questions.Clear();
+                game.Finish(true, "You did all three! The United Nations, money and an empire: " + Me.Name + " began with ten people and nothing.");
+            }
+        }
+
+        // One of the three goals is done. Only all three together win the game.
+        private void Reached(string title, string text)
+        {
+            Print(title, text);
+            if (GoalsDone == 3) return;
+            game.Questions.Add(new Question { Title = title, Flag = Me.Nation, Yes = "Go on",
+                Text = text + " " + (GoalsDone == 1 ? "That is one of the three goals. Two more, and you win!" : "That is two of the three goals. One more, and you win!") });
         }
 
         /// <summary>The place of the country when all countries stand in a row, with the richest people first.</summary>

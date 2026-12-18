@@ -22,7 +22,8 @@ namespace Wars
         private string countryName = "";
         private int flagBase = 8, flagSign = 1;
         private readonly int[] flagColors = { 9, 0, 7, 4 };
-        private bool village = true, tankPage;
+        private bool village = true, tankPage, armyTab;
+        private static readonly string[] HomeLevels = { "Easy", "Normal", "Hard", "Impossible" };
         private VillageView villageView;
         private Homeland viewOf;
         private string pickA, pickB, mixText, digText, armyText, peaceText;
@@ -175,9 +176,10 @@ namespace Wars
             }
             y += 12f;
             Ui.Label(new Rect(x, y, w, 26f), "How hard?", Ui.Text);
-            for (int i = 0; i < 3; i++)
-                if (Ui.IconButton(new Rect(x + i * 164f, y + 32f, 156f, 44f), null, Levels[i], (int)difficulty == i)) difficulty = (Difficulty)i;
-            y += 92f;
+            for (int i = 0; i < 4; i++)
+                if (Ui.IconButton(new Rect(x + i * (w + 8f) / 4f, y + 32f, (w - 24f) / 4f, 44f), null, HomeLevels[i], (int)difficulty == i)) difficulty = (Difficulty)i;
+            y += 84f;
+            y += Text(x, y, w, ToWin(difficulty), Coloured(Ui.Small, difficulty == Difficulty.Impossible ? Bad : Ui.Accent));
             y += Text(x, y, w, land.Name + ": " + land.About, Ui.Small);
             Text(x, y, w, land.Easy + " " + land.Hard, Ui.Small);
             string wrong = countryName.Trim() == "" ? "Your country needs a name." : Map.Nations.Exists(n => n.Id != FreeLand.NationId && n.Name.Equals(countryName.Trim(), StringComparison.OrdinalIgnoreCase)) ? "This country exists already." : null;
@@ -193,6 +195,18 @@ namespace Wars
             StartWith(game);
             paused = false;
             window = Window.HomeHelp;
+        }
+
+        /// <summary>What it takes to win "From Zero" at this level.</summary>
+        private static string ToWin(Difficulty d)
+        {
+            switch (d)
+            {
+                case Difficulty.Easy: return "To win, do all three: 70 countries recognise you, your people are among the 3 richest with 250,000 people, and you hold 3% of the world's land.";
+                case Difficulty.Hard: return "To win, do all three: 120 countries recognise you, your people are the richest with 1 million people, and you hold 7% of the world's land.";
+                case Difficulty.Impossible: return "To win, do all three: 140 countries recognise you, your people are the richest with 2 million people, and you hold 10% of the world's land. Less food, angry neighbours, and they attack much more!";
+                default: return "To win, do all three: 100 countries recognise you, your people are the richest with 500,000 people, and you hold 5% of the world's land.";
+            }
         }
 
         private void OpenVillage()
@@ -238,7 +252,7 @@ namespace Wars
                 if (place == (int)Place.Lab) window = Window.Invent;
                 else if (place == (int)Place.Market) window = Window.Market;
                 else if (place == (int)Place.Barracks) window = Window.Soldiers;
-                else if (place >= 0) window = Window.Work;
+                else if (place >= 0) { window = Window.Work; armyTab = place > (int)Place.Barracks && place < Homeland.Places; }
             }
             GUI.enabled = true;
             if (Game == null || !covered) return;
@@ -467,13 +481,17 @@ namespace Wars
             var r = Dialog("Build", 1000f, 690f, true);
             var s = Home.S;
             float x = r.x + 28f, y = r.y + 64f;
+            if (Ui.IconButton(new Rect(r.xMax - 404f, r.y + 14f, 150f, 42f), "bank", "Town", !armyTab)) armyTab = false;
+            if (Ui.IconButton(new Rect(r.xMax - 246f, r.y + 14f, 150f, 42f), "swords", "Army", armyTab)) armyTab = true;
             Ui.Label(new Rect(x, y, 900f, 26f), "You have " + Few(s.Have[2]) + " wood and " + Few(s.Have[3]) + " stone. Your builders make one thing at a time.", Ui.Text);
             y += 36f;
-            for (int i = 0; i < 8; i++)
+            for (int k = 0; k < 8; k++)
             {
-                var row = new Rect(x + i % 2 * 478f, y + i / 2 * 104f, 466f, 96f);
+                int i = armyTab ? Homeland.FirstArmy + k : k;
+                if (i == Homeland.FirstArmy && !armyTab) continue; // the barracks are with the army
+                var row = new Rect(x + k % 2 * 478f, y + k / 2 * 104f, 466f, 96f);
                 Ui.Round(row, new Color(0.1f, 0.2f, 0.5f, 0.05f));
-                string picture = i == 0 ? Home.Land.Cold ? "igloo" : "mud" : i == 1 ? "farm" : new[] { "", "", "well", "workshop", "lab", "clinic", "market", "barracks" }[i];
+                string picture = i == 0 ? Home.Land.Cold ? "igloo" : "mud" : VillageView.PlacePictures[i];
                 GUI.DrawTexture(new Rect(row.x + 8f, row.y + 10f, 76f, 76f), VillageArt.Get(picture));
                 Ui.Label(new Rect(row.x + 94f, row.y + 8f, 230f, 28f), Homeland.PlaceNames[i] + ", level " + s.Levels[i], new GUIStyle(Ui.Title) { fontSize = 18, wordWrap = false });
                 Ui.Label(new Rect(row.x + 94f, row.y + 36f, 230f, 24f), Homeland.PlaceTips[i], new GUIStyle(Ui.Small) { fontSize = 13, wordWrap = false });
@@ -488,6 +506,14 @@ namespace Wars
                 Ui.Label(new Rect(row.xMax - 136f, row.y + 74f, 124f, 20f), "and " + Few(price[1]) + " stone", new GUIStyle(Ui.SmallCentre) { fontSize = 12 });
             }
             y += 4f * 104f + 6f;
+            if (armyTab)
+            {
+                var box = new Rect(x, y, 944f, 130f);
+                Ui.Round(box, new Color(0.8f, 0.2f, 0.2f, 0.08f));
+                Ui.Label(new Rect(box.x + 16f, box.y + 8f, 900f, 28f), "Army strength: " + Home.Strength + " of 100", new GUIStyle(Ui.Title) { fontSize = 18, wordWrap = false });
+                Ui.Label(new Rect(box.x + 16f, box.y + 40f, 900f, 80f), "New army buildings come with inventions: bricks, the sword, guns, the tank, the aircraft, the ship and the missile. Every level makes your army better. You can't build higher than your houses.", Ui.Text);
+                return;
+            }
             var left = new Rect(x, y, 466f, 130f);
             Ui.Round(left, new Color(1f, 0.8f, 0.2f, 0.12f));
             Ui.Label(new Rect(left.x + 16f, left.y + 8f, 430f, 28f), "A wonder of the world, step " + s.WonderStep + " of 3", new GUIStyle(Ui.Title) { fontSize = 18, wordWrap = false });
@@ -659,7 +685,7 @@ namespace Wars
             var p = Game.Player;
             var s = Home.S;
             if (tankPage && Home.Knows("Tank")) { DrawTank(); return; }
-            var r = Dialog("Army", 720f, 690f, true);
+            var r = Dialog("Army", 720f, 738f, true);
             float x = r.x + 28f, y = r.y + 64f, w = r.width - 56f;
             Ui.Label(new Rect(x, y, w, 26f), "Soldiers: " + Ui.Short(Math.Floor(s.Soldiers)) + " of at most " + Ui.Short(Math.Floor(Home.MostSoldiers)), Ui.Text);
             Ui.Label(new Rect(x + 400f, y, 250f, 26f), "Strength: " + Home.Strength + " of 100", Ui.Text);
@@ -667,7 +693,7 @@ namespace Wars
             int best = 3;
             foreach (string k in s.Known) if (Inventions.Find(k) is Thing t && t.Weapon > best) { best = t.Weapon; weapon = t.Name; }
             Ui.Label(new Rect(x, y + 28f, w, 26f), "Best weapon: " + weapon, Ui.Text);
-            Ui.Label(new Rect(x, y + 56f, w, 44f), "Give people the job of soldier in the People window. Invent better weapons and build barracks to make them stronger.", Ui.Small);
+            Ui.Label(new Rect(x, y + 56f, w, 44f), "Give people the job of soldier in the People window. Invent better weapons and build army buildings to make them stronger.", Ui.Small);
             y += 108f;
             string until = s.Traps > Game.Month ? Campaign.Months(s.Traps - Game.Month) + " left" : Few(Home.TrapPrice) + " wood";
             if (Choice(x, ref y, w, "cut", "Traps around your land: you fight better", until, s.Traps <= Game.Month && s.Have[2] >= Home.TrapPrice)) Home.SetTraps();
@@ -679,10 +705,10 @@ namespace Wars
             y += 4f;
             Ui.Label(new Rect(x, y, w, 26f), "How do they fight?", Ui.Text);
             y += 30f;
-            for (int i = 0; i < 6; i++)
-                if (Ui.IconButton(new Rect(x + i % 3 * (w + 8f) / 3f, y + i / 3 * 48f, (w - 16f) / 3f, 42f), null, Ways.Names[i], (int)p.Strategy == i)) p.Strategy = (WarStrategy)i;
-            y += 102f;
-            if (armyText != null) Ui.Label(new Rect(x, y, w, 26f), armyText, Coloured(Ui.Text, Ui.Accent));
+            string why = WayButtons(x, y, w, p);
+            y += 150f;
+            if (why != null) Ui.Label(new Rect(x, y, w, 26f), why, Coloured(Ui.Text, Bad));
+            else if (armyText != null) Ui.Label(new Rect(x, y, w, 26f), armyText, Coloured(Ui.Text, Ui.Accent));
             else Ui.Label(new Rect(x, y, w, 26f), "Best way to fight here: " + Ways.Names[(int)Game.BestWay(p)], Coloured(Ui.Text, Good));
             Ui.Label(new Rect(x, y + 28f, w, 44f), Ways.LandTips[(int)p.Strategy], Ui.Small);
         }
@@ -868,19 +894,22 @@ namespace Wars
             var r = Dialog("You and the world", 800f, Mathf.Min(740f, Ui.Height - 40f), true);
             var p = Game.Player;
             float x = r.x + 28f, y = r.y + 64f, w = r.width - 56f;
-            Ui.Label(new Rect(x, y, w, 26f), "There are three ways to win:", Ui.Text);
+            Ui.Label(new Rect(x, y, w, 26f), "To win, do all three. Done: " + Home.GoalsDone + " of 3 (" + HomeLevels[(int)Game.Difficulty] + ")", Ui.Text);
             y += 32f;
-            void Way(string icon, string text, float part)
+            void Way(string icon, string text, float part, bool done)
             {
-                Ui.Icon(new Rect(x + 2f, y + 2f, 26f, 26f), icon, Ui.Ink);
-                Ui.Label(new Rect(x + 40f, y + 2f, 470f, 26f), text, Ui.Text);
-                Bar(new Rect(x + w - 220f, y + 7f, 220f, 16f), part, Ui.Accent);
+                Ui.Icon(new Rect(x + 2f, y + 2f, 26f, 26f), done ? "check" : icon, done ? Good : Ui.Ink);
+                Ui.Label(new Rect(x + 40f, y + 2f, 470f, 26f), text, Coloured(Ui.Text, done ? Good : Ui.Ink));
+                Bar(new Rect(x + w - 220f, y + 7f, 220f, 16f), done ? 1f : part, done ? Good : Ui.Accent);
                 y += 36f;
             }
-            Way("flag", "United Nations: " + Home.Recognised + " of " + Homeland.ToJoinUn + " countries recognise you", Home.Recognised / (float)Homeland.ToJoinUn);
+            var s = Home.S;
+            Way("flag", "United Nations: " + Home.Recognised + " of " + Home.ToJoinUn + " countries recognise you", Home.Recognised / (float)Home.ToJoinUn, s.WonUn);
             int rank = Home.RichRank;
-            Way("coin", Home.S.People < 500000 ? "Money: you need 500,000 people first" : "Money: your people are number " + rank + " in the world", Home.S.People < 500000 ? (float)(Home.S.People / 1e6) : 1f / rank);
-            Way("globe", "Empire: you hold " + Percent(Game.PlayerShare) + " of the land, and you need 5%", Game.PlayerShare / 0.05f);
+            bool few = Home.AllPeople < Home.RichPeople;
+            Way("coin", few ? "Money: you need " + Ui.Short(Home.RichPeople) + " people first" : Home.RichPlace > 1 ? "Money: your people are number " + rank + " in the world, and the top 3 is enough" : "Money: your people are number " + rank + " in the world",
+                few ? (float)(Home.AllPeople / Home.RichPeople) * 0.5f : Mathf.Min(1f, Home.RichPlace / (float)rank), s.WonRich);
+            Way("globe", "Empire: you hold " + Percent(Game.PlayerShare) + " of the land, and you need " + Mathf.RoundToInt(Home.LandGoal * 100f) + "%", Game.PlayerShare / Home.LandGoal, s.WonEmpire);
             Ui.Label(new Rect(x, y + 2f, w, 26f), "How famous you are: " + Mathf.RoundToInt(Home.Fame) + " of 100. Inventions, a wonder and more people make you famous.", Ui.Small);
             y += 36f;
 
@@ -930,7 +959,7 @@ namespace Wars
                 "Every 3 to 7 months you must choose something. Your people and the world remember it.",
                 "Open the map and click a country: ask it to recognise you, become allies, send a spy or declare war. Big countries have real allies who help them!",
                 "When you take another country, respect its people and their faith. If you don't, a fitnah begins, and you can lose everything.",
-                "You win through the United Nations, with money or with an empire. Your country is saved when you go to the menu.",
+                "To win you must do all three: the United Nations, money and an empire. Look in the World window. Harder levels need more. Your country is saved when you go to the menu.",
             };
             float tall = 150f;
             foreach (string line in lines) tall += Ui.HeightOf(Ui.Text, line, 696f) + 10f;

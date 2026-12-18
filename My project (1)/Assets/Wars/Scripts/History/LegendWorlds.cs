@@ -4,7 +4,7 @@ namespace Wars
     /// The old worlds of Face the Legends. Land is written as in Era. The borders follow today's provinces,
     /// so they are close to the real old borders but not exact, and many small peoples are put together.
     /// </summary>
-    public static class LegendWorlds
+    public static partial class LegendWorlds
     {
         // Lands far away from the story, almost the same in every old world.
         private static Era FarLands(this Era era, string middleAmerica, string maya, string andes, string westAfrica) => era
@@ -95,7 +95,7 @@ namespace Wars
             .Add("IDN", "Kingdoms of the Southern Islands", null, 4, 0, 24, 36, Islands)
             .Add("IRN", "Sasanian Persia", "draw:h 5B2A86;star F2C14E .5 .5 .42;disc B5121B .5 .5 .1", 14, 11, 105, 60, "IRN IRQ KWT AZE TKM AFG=Herat+Farah+Nimruz+Badghis+Faryab PAK=Balochistan")
             .Add("TUR", "Byzantine Rome", "draw:h 7B1E3A;cross F2C14E .5 .12", 17, 15, 120, 62, "TUR GRC BGR ALB CYP CYN SYR LBN ISR PSX JOR EGY ARM GEO TUN MLT " + NorthAlgeria + " " + WestLibya + " " + Cyrenaica + " " + Sicily + " " + Sardinia
-                + " ITA=Rome+Latina+Frosinone+Ravenna+Ferrara+Bologna+Rimini+Forlì-Cesena+Pesaro_and_Urbino+Ancona+Perugia+Terni+Naples+Lecce+Brindisi+Venice+Genoa+Savona VAT FRA=Haute-Corse+Corse-du-Sud RUS=Sevastopol")
+                + " ITA=Rome+Latina+Frosinone+Ravenna+Ferrara+Bologna+Rimini+Forlì-Cesena+Pesaro_and_Urbino+Ancona+Perugia+Terni+Naples+Lecce+Brindisi+Venice+Liguria+Savona VAT FRA=Haute-Corse+Corse-du-Sud RUS=Sevastopol")
             .Add("SAU", "Rashidun Caliphate", "draw:h 111111", 6, 4, 60, 88, "SAU YEM OMN ARE QAT BHR")
             .Add("DZA", "Berber Kingdoms", "draw:h 3B6EA8 2F6B4F F2C14E", 3, 0, 45, 42, Berbers)
             .Add("MLI", "Wagadu", "draw:h F2C14E 2F6B4F", 1.2, 0, 16, 38, "MLI MRT")

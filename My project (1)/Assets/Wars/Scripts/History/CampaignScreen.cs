@@ -460,29 +460,31 @@ namespace Wars
             if (Ui.IconButton(new Rect(r.xMax - 150f, r.y + 18f, 122f, 42f), "menu", "Menu")) { GetComponent<MainMenu>().Open(); return; }
             float y = r.y + 80f;
             var eras = History.Eras;
-            const float wide = 436f;
-            float high = (tall - 80f - 2f * 14f - 22f) / 3f;
+            const int across = 4;
+            const float wide = (1396f - 56f - (across - 1) * 14f) / across;
+            int rows = (eras.Count + 1 + across - 1) / across; // and one place for the saved game
+            float high = (tall - 80f - (rows - 1) * 12f - 22f) / rows;
             for (int i = 0; i < eras.Count; i++)
             {
-                var box = new Rect(r.x + 28f + i % 3 * (wide + 16f), y + i / 3 * (high + 14f), wide, high);
+                var box = new Rect(r.x + 28f + i % across * (wide + 14f), y + i / across * (high + 12f), wide, high);
                 bool over = box.Contains(Event.current.mousePosition);
                 Ui.Round(box, over ? new Color(0.2f, 0.45f, 1f, 0.16f) : new Color(0.1f, 0.2f, 0.5f, 0.06f));
-                Ui.Label(new Rect(box.x + 18f, box.y + 12f, 120f, 50f), eras[i].Year.ToString(), Coloured(new GUIStyle(Ui.Title) { fontSize = 38 }, Ui.Accent));
-                Ui.Label(new Rect(box.x + 126f, box.y + 20f, wide - 130f, 36f), eras[i].Title, new GUIStyle(Ui.Title) { fontSize = 21 });
-                Ui.Label(new Rect(box.x + 18f, box.y + 70f, wide - 36f, high - 76f), eras[i].About, Ui.Text);
+                Ui.Label(new Rect(box.x + 14f, box.y + 8f, 100f, 44f), eras[i].Year.ToString(), Coloured(new GUIStyle(Ui.Title) { fontSize = 32 }, Ui.Accent));
+                Ui.Label(new Rect(box.x + 104f, box.y + 6f, wide - 112f, 50f), eras[i].Title, new GUIStyle(Ui.Title) { fontSize = 18, alignment = TextAnchor.MiddleLeft });
+                Ui.Label(new Rect(box.x + 14f, box.y + 58f, wide - 26f, high - 62f), eras[i].About, Ui.Small);
                 if (GUI.Button(box, GUIContent.none, GUIStyle.none)) Load(eras[i]);
             }
-            var last = new Rect(r.x + 28f + eras.Count % 3 * (wide + 16f), y + eras.Count / 3 * (high + 14f), wide, high);
+            var last = new Rect(r.x + 28f + eras.Count % across * (wide + 14f), y + eras.Count / across * (high + 12f), wide, high);
             if (saved != null)
             {
                 string who = "your country";
                 var old = History.Eras.Find(x => x.Year == saved.year)?.Find(saved.player);
                 if (old != null) who = old.Name;
-                Ui.Label(new Rect(last.x + 4f, last.y + 6f, wide, 28f), "You still have a game as " + who + ", from " + saved.year + ".", Ui.Text);
-                if (Ui.IconButton(new Rect(last.x, last.y + 40f, 300f, 52f), "play", "Go on with it", true)) Load(null);
-                Ui.Label(new Rect(last.x + 4f, last.y + 102f, wide - 8f, 50f), "If you start a new game, it takes the place of this one.", Ui.Small);
+                Ui.Label(new Rect(last.x + 4f, last.y + 2f, wide - 8f, 48f), "You still have a game as " + who + ", from " + saved.year + ".", Ui.Small);
+                if (Ui.IconButton(new Rect(last.x, last.y + 52f, wide, 46f), "play", "Go on with it", true)) Load(null);
+                Ui.Label(new Rect(last.x + 4f, last.y + 102f, wide - 8f, high - 102f), "If you start a new game, it takes the place of this one.", Ui.Small);
             }
-            else Ui.Label(new Rect(last.x + 4f, last.y + 8f, wide - 8f, 110f), "The old borders follow today's provinces, so they are close to the real ones but not exact.", Ui.Small);
+            else Ui.Label(new Rect(last.x + 4f, last.y + 8f, wide - 8f, high - 8f), "The old borders follow today's provinces, so they are close to the real ones but not exact.", Ui.Small);
         }
 
         private void DrawLegends()
@@ -492,10 +494,13 @@ namespace Wars
             Ui.Label(new Rect(r.x + 28f, r.y + 60f, 860f, 26f), "They conquered the world. You lead their biggest rival. Can you survive? This is very hard!", Ui.Text);
             const float wide = 524f, high = 258f;
             var all = Legend.All;
-            for (int i = 0; i < all.Count; i++)
+            int pages = (all.Count + 3) / 4;
+            legendPage = Mathf.Clamp(legendPage, 0, pages - 1);
+            for (int i = legendPage * 4; i < Mathf.Min(all.Count, legendPage * 4 + 4); i++)
             {
                 var l = all[i];
-                var box = new Rect(r.x + 28f + i % 2 * (wide + 16f), r.y + 100f + i / 2 * (high + 14f), wide, high);
+                int at = i % 4;
+                var box = new Rect(r.x + 28f + at % 2 * (wide + 16f), r.y + 100f + at / 2 * (high + 14f), wide, high);
                 bool over = box.Contains(Event.current.mousePosition);
                 Ui.Round(box, over ? new Color(0.75f, 0.15f, 0.15f, 0.16f) : new Color(0.1f, 0.2f, 0.5f, 0.06f));
                 Ui.Flag(new Vector2(box.x + 64f, box.y + 46f), 54f, FlagLibrary.Get(l.Era.Find(l.Nation).Flag ?? FlagOf(l.Nation)));
@@ -514,15 +519,29 @@ namespace Wars
                 Load(l.Era);
             }
             float y = r.y + 100f + 2f * (high + 14f) + 14f;
+            if (pages > 1)
+            {
+                // Older and newer legends, four at a time.
+                float px = r.xMax - 28f - 330f;
+                GUI.enabled = legendPage > 0;
+                if (Ui.IconButton(new Rect(px, y, 110f, 50f), null, "Back", false)) legendPage--;
+                GUI.enabled = true;
+                Ui.Label(new Rect(px + 110f, y + 12f, 110f, 26f), (legendPage + 1) + " / " + pages, Ui.Centre);
+                GUI.enabled = legendPage < pages - 1;
+                if (Ui.IconButton(new Rect(px + 220f, y, 110f, 50f), null, "Next", legendPage < pages - 1)) legendPage++;
+                GUI.enabled = true;
+            }
             if (saved != null)
             {
                 var old = Legend.Find(saved.legend);
                 if (Ui.IconButton(new Rect(r.x + 28f, y, 300f, 52f), "play", "Go on with your game", true)) Load(null);
-                Ui.Label(new Rect(r.x + 346f, y + 2f, 740f, 26f), "You lead " + Legend.The(old.Era.Find(saved.player).Name) + " against " + old.Name + ".", Ui.Text);
-                Ui.Label(new Rect(r.x + 346f, y + 28f, 740f, 26f), "If you start a new game, it takes the place of this one.", Ui.Small);
+                Ui.Label(new Rect(r.x + 346f, y + 2f, 380f, 26f), "You lead " + Legend.The(old.Era.Find(saved.player).Name) + " against " + old.Name + ".", Ui.Small);
+                Ui.Label(new Rect(r.x + 346f, y + 28f, 380f, 26f), "If you start a new game, it takes the place of this one.", Ui.Small);
             }
-            else Ui.Label(new Rect(r.x + 28f, y + 4f, 1060f, 50f), "More legends will come later. The old borders follow today's provinces, and many small peoples are put together, so they are close to the real ones but not exact.", Ui.Small);
+            else Ui.Label(new Rect(r.x + 28f, y + 4f, 680f, 50f), "The old borders follow today's provinces, and many small peoples are put together, so they are close to the real ones but not exact.", Ui.Small);
         }
+
+        private int legendPage;
 
         private static string FlagOf(string nation) => nation == "FRA" ? "fr" : nation == "RUS" ? "ru" : nation == "GBR" ? "gb" : "";
 
@@ -956,7 +975,7 @@ namespace Wars
         private void DrawArmy()
         {
             bool land = legend == null; // in Face the Legends the land makes no difference
-            var r = Dialog("Army", 680f, land ? 584f : 444f, true);
+            var r = Dialog("Army", 680f, land ? 632f : 520f, true);
             var p = Game.Player;
             float x = r.x + 28f, y = r.y + 66f, w = r.width - 56f;
             Ui.Label(new Rect(x, y, w, 26f), "Soldiers: " + Ui.Short(p.Troops) + " of at most " + Ui.Short(Campaign.MostTroops(p)) + "     Strength: " + p.Strength + " of 100", Ui.Text);
@@ -969,14 +988,10 @@ namespace Wars
             y += 10f;
             Ui.Label(new Rect(x, y, w, 26f), "How do they fight?", Ui.Text);
             y += 30f;
-            for (int i = 0; i < 6; i++)
-            {
-                var b = new Rect(x + i % 3 * (w + 8f) / 3f, y + i / 3 * 48f, (w - 16f) / 3f, 42f);
-                if (Ui.IconButton(b, null, Ways.Names[i], (int)p.Strategy == i)) p.Strategy = (WarStrategy)i;
-            }
+            string why = WayButtons(x, y, w, p);
+            y += 152f;
+            Ui.Label(new Rect(x, y, w, 24f), why ?? Ways.Tips[(int)p.Strategy], why != null ? Coloured(Ui.Small, Bad) : Ui.Small);
             if (!land) return;
-            y += 104f;
-            Ui.Label(new Rect(x, y, w, 24f), Ways.Tips[(int)p.Strategy], Ui.Small);
             Ui.Label(new Rect(x, y + 24f, w, 24f), Ways.LandTips[(int)p.Strategy], Ui.Small);
             if (landText == null || landMonth != Game.Month || landWay != p.Strategy || landWar != Game.AtWar(p))
             {
@@ -988,6 +1003,24 @@ namespace Wars
             }
             Ui.Label(new Rect(x, y + 60f, w, 26f), landText, Ui.Text);
             Ui.Label(new Rect(x, y + 88f, w, 26f), "Best way to fight here: " + Ways.Names[(int)landBest], Coloured(Ui.Text, landBest == p.Strategy ? Good : Ui.Accent));
+        }
+
+        /// <summary>The twelve ways to fight, four in a row. The ones that don't fit the year are grey.</summary>
+        /// <returns>Why the way under the mouse can't be used, or null.</returns>
+        private string WayButtons(float x, float y, float w, Realm p)
+        {
+            string why = null;
+            for (int i = 0; i < Ways.Names.Length; i++)
+            {
+                var way = (WarStrategy)i;
+                var b = new Rect(x + i % 4 * (w + 8f) / 4f, y + i / 4 * 48f, (w - 24f) / 4f, 42f);
+                bool can = Game.CanUse(p, way);
+                GUI.enabled = can || p.Strategy == way;
+                if (Ui.IconButton(b, null, Ways.Names[i], p.Strategy == way)) p.Strategy = way;
+                GUI.enabled = true;
+                if (!can && b.Contains(Event.current.mousePosition)) why = Home != null ? "Invent it first." : Ways.Years[i];
+            }
+            return why;
         }
 
         private static bool Choice(float x, ref float y, float w, string icon, string text, string price, bool can)

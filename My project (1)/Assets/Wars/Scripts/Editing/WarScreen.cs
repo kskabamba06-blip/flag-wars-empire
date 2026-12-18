@@ -63,7 +63,8 @@ namespace Wars
             for (int i = 0; i < 100 && (rival == null || rival == nation); i++) rival = all[UnityEngine.Random.Range(0, all.Count)];
             if (rival == null || rival == nation) { Finish(false); return; }
             var enemy = Fighter.For(rival, 1);
-            enemy.Strategy = (WarStrategy)UnityEngine.Random.Range(0, Ways.Names.Length);
+            do enemy.Strategy = (WarStrategy)UnityEngine.Random.Range(0, Ways.Names.Length);
+            while (!Ways.Allowed(enemy.Strategy, editor.Map.Year));
             war.Fighters.Add(enemy);
             editor.Say(nation.Name + " against " + rival.Name + "!");
             StartFighting();
@@ -321,7 +322,7 @@ namespace Wars
         {
             var f = open;
             bool started = war.Started;
-            var r = Dialog(560f, 674f);
+            var r = Dialog(560f, 722f);
             float x = r.x + 30f, w = r.width - 60f, y = r.y + 24f;
             Ui.Flag(new Vector2(x + 34f, y + 20f), 40f, FlagLibrary.Get(f.Nation.Flag));
             Ui.Label(new Rect(x + 84f, y + 2f, w - 84f, 36f), f.Nation.Name, Ui.Title);
@@ -340,13 +341,18 @@ namespace Wars
 
             Ui.Label(new Rect(x, y, w, 24f), "War strategy", Ui.Text);
             y += 28f;
+            string why = null;
             for (int i = 0; i < Ways.Names.Length; i++)
             {
-                var b = new Rect(x + i % 3 * (w + 8f) / 3f, y + i / 3 * 46f, (w - 16f) / 3f, 40f);
+                var b = new Rect(x + i % 4 * (w + 8f) / 4f, y + i / 4 * 46f, (w - 24f) / 4f, 40f);
+                bool can = Ways.Allowed((WarStrategy)i, editor.Map.Year);
+                GUI.enabled = can || (int)f.Strategy == i;
                 if (Ui.IconButton(b, null, Ways.Names[i], (int)f.Strategy == i)) f.Strategy = (WarStrategy)i;
+                GUI.enabled = true;
+                if (!can && b.Contains(Event.current.mousePosition)) why = Ways.Years[i];
             }
-            y += 92f;
-            Ui.Label(new Rect(x, y, w, 24f), Ways.Tips[(int)f.Strategy], Ui.Small);
+            y += 140f;
+            Ui.Label(new Rect(x, y, w, 24f), why ?? Ways.Tips[(int)f.Strategy], Ui.Small);
             Ui.Label(new Rect(x, y + 24f, w, 24f), Ways.LandTips[(int)f.Strategy], Ui.Small);
             y += 60f;
 

@@ -61,6 +61,28 @@ namespace Wars
             return this;
         }
 
+        /// <summary>Changes a country that is already in the list: for a year made from another year. Null and -1 keep what was there.</summary>
+        internal Era Change(string id, string name = null, string flag = null, double people = -1, double money = -1, double army = -1, int strength = -1, string land = null)
+        {
+            var p = Find(id);
+            if (p == null) { Debug.LogWarning($"[Wars] {Year}: no country {id} to change."); return this; }
+            if (name != null) p.Name = name;
+            if (flag != null) p.Flag = flag;
+            if (people >= 0) p.People = people;
+            if (money >= 0) p.Money = money;
+            if (army >= 0) p.Army = army;
+            if (strength >= 0) p.Strength = strength;
+            if (land != null) p.Land = land;
+            return this;
+        }
+
+        /// <summary>Takes a country out of the list, with its extra land. Its land goes to the ones before it.</summary>
+        internal Era Drop(string id)
+        {
+            Powers.RemoveAll(p => p.Id == id);
+            return this;
+        }
+
         /// <summary>More land for a country that is already in the list, taken from the ones after it.</summary>
         internal Era More(string id, string land)
         {

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Wars
 {
-    public enum WarStrategy { Balanced, FastAttack, StrongDefence, Guerrilla, NavalAttack, AirAttack }
+    public enum WarStrategy { Balanced, FastAttack, StrongDefence, Guerrilla, NavalAttack, AirAttack, Siege, Encircle, Trenches, NightRaids, Cavalry, Drones }
 
     /// <summary>One country in a live war.</summary>
     public class Fighter
@@ -22,6 +22,7 @@ namespace Wars
         public Rect Core;                // only the land in this box keeps a very big country standing (empty = all its land)
         public bool NoShips;             // can't land troops on other coasts yet
         public bool Follows;             // the great general on its side leads its army too, and gets the land it takes
+        public float Riders = -1f;       // how hard its cavalry hits: strong in old times, weak against guns (-1 = from the year of the map)
 
         public ushort Number;            // its number in LandGrid.Owner
         public double Lost, StartTroops, Power;
@@ -72,7 +73,23 @@ namespace Wars
             (0.95f, 1.2f, 0.55f, 0.5f, 0.7f), // guerrilla
             (1f, 0.95f, 1f, 0.8f, 3f),       // naval
             (1.05f, 0.95f, 1f, 3f, 0.8f),    // air
+            (0.85f, 1f, 1.15f, 1.4f, 0.8f),  // siege: strong only against cities (see Battle)
+            (1f, 0.9f, 1f, 1f, 1f),          // encircle: strong where it surrounds the enemy (see Battle)
+            (0.5f, 1.9f, 0.65f, 1f, 0.4f),   // trenches
+            (1.15f, 0.85f, 0.7f, 0.5f, 1.3f), // night raids
+            (1f, 0.85f, 1.1f, 0.6f, 0.8f),   // cavalry: its attack depends on the year (Riders)
+            (1.2f, 1.05f, 0.6f, 2.2f, 0.8f), // drones
         };
+
+        private static (float attack, float defence, float losses, float missiles, float landings) Style(Fighter f)
+        {
+            var s = Styles[Mathf.Clamp((int)f.Strategy, 0, Styles.Length - 1)];
+            if (f.Strategy == WarStrategy.Cavalry) s.attack = f.Riders > 0f ? f.Riders : 1f;
+            return s;
+        }
+
+        /// <summary>How hard riders hit in this year: before guns they rule the battlefield.</summary>
+        public float RidersIn(int year) => Old || year < 1500 ? 1.45f : year < 1870 ? 1.25f : year < 1918 ? 1f : 0.8f;
 
         public readonly List<Fighter> Fighters = new List<Fighter>();
         public readonly List<Unit> Units = new List<Unit>();
@@ -161,6 +178,7 @@ namespace Wars
             {
                 f.Number = (ushort)(map.Nations.IndexOf(f.Nation) + 1);
                 f.StartTroops = Math.Max(1, f.Active + f.Reserve);
+                if (f.Riders < 0f) f.Riders = RidersIn(map.Year);
                 f.NextMissile = 1f + Roll() * 2f;
                 f.NextLanding = 3f + Roll() * 4f;
                 byNumber[f.Number] = f;
@@ -296,6 +314,7 @@ namespace Wars
             if (!Started) return;
             f.Number = (ushort)(map.Nations.IndexOf(f.Nation) + 1);
             f.StartTroops = Math.Max(1, f.Active + f.Reserve);
+            if (f.Riders < 0f) f.Riders = RidersIn(map.Year);
             f.NextMissile = Clock + 1f + Roll() * 2f;
             f.NextLanding = Clock + 3f + Roll() * 4f;
             byNumber[f.Number] = f;
@@ -464,11 +483,13 @@ namespace Wars
             attacker = LeaderOf(attacker);
             double guard = Math.Max(defender.Power, LeaderOf(defender).Power * 0.7);
 
-            var a = Styles[(int)attacker.Strategy];
-            var d = Styles[(int)defender.Strategy];
+            var a = Style(attacker);
+            var d = Style(defender);
             float stand = Will(defender, cell);
             float better = (float)Math.Log(attacker.Power * a.attack / (guard * d.defence * stand)) * 0.8f;
             if (Terrain) better -= Hard(cell, attacker, defender);
+            if (attacker.Strategy == WarStrategy.Encircle) better += 0.14f * (enemies - 4); // the more it surrounds a place, the easier it falls
+            if (attacker.Strategy == WarStrategy.Siege) better += guarded.TryGetValue(cell, out var walls) && walls.Owner != attacker.Number ? 0.6f : 0f;
             if (attacker.Heart >= 0) better -= Mathf.Max(0f, FromHeart(attacker, cell) - attacker.Reach) * 0.5f;
             // Each stretch of the front has its own luck for a while, so pockets form.
             float luck = (Noise(cell % LandGrid.W * 0.045f, cell / LandGrid.W * 0.045f + Clock * 0.06f) - 0.5f) * 4.5f;
@@ -558,7 +579,7 @@ namespace Wars
 
         private static void Lose(Fighter f, double troops)
         {
-            troops = Math.Min(f.Active, troops * Styles[(int)f.Strategy].losses / f.Lead);
+            troops = Math.Min(f.Active, troops * Style(f).losses / f.Lead);
             f.Active -= troops;
             f.Lost += troops;
         }
@@ -628,7 +649,7 @@ namespace Wars
 
         private void FireMissile(Fighter f)
         {
-            f.NextMissile = Clock + (1.2f + Roll() * 2.2f) / Styles[(int)f.Strategy].missiles;
+            f.NextMissile = Clock + (1.2f + Roll() * 2.2f) / Style(f).missiles;
             var enemy = RandomEnemy(f);
             if (enemy == null || Shots.Count > 60) return;
             int from = PlaceOf(f, f.Places), to = PlaceOf(enemy, enemy.Places);
@@ -650,7 +671,7 @@ namespace Wars
                 int cell = RandomFront();
                 fighting = cell >= 0 && grid.Owner[cell] == f.Number;
             }
-            f.NextLanding = Clock + (fighting ? 14f + Roll() * 10f : 2.5f + Roll() * 2f) / Styles[(int)f.Strategy].landings;
+            f.NextLanding = Clock + (fighting ? 14f + Roll() * 10f : 2.5f + Roll() * 2f) / Style(f).landings;
             var enemy = RandomEnemy(f);
             if (enemy == null) return;
 

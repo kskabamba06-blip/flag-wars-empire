@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Wars
 {
     /// <summary>The historic years the player can choose. See Era for how land is written.</summary>
-    public static class History
+    public static partial class History
     {
         // Flags drawn by FlagLibrary.
         private const string
@@ -172,7 +172,7 @@ namespace Wars
             "MRT:h 1C7C3C;moon FFD34D .45 .5 .26 1C7C3C;star FFD34D .62 .5 .1|" +
             "BFA:h 111111 FFFFFF C8102E";
 
-        public static readonly List<Era> Eras = new List<Era> { Of1683(), Of1812(), Of1914(), Of1939(), Of1941(), Of1945(), Of1962(), OfToday() };
+        public static readonly List<Era> Eras = new List<Era> { Of1520(), Of1683(), Of1756(), Of1812(), Of1870(), Of1914(), Of1939(), Of1941(), Of1945(), Of1950(), Of1962(), Of1990(), OfToday() };
 
         internal static Dictionary<string, string> Names(string text)
         {

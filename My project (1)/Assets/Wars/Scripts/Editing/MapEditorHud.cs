@@ -607,13 +607,14 @@ namespace Wars
 
         private void DrawYears()
         {
-            var r = BigWindow("Go to another year", 620f, 92f + History.Eras.Count * 58f);
+            var eras = History.Eras.FindAll(e => !e.IsToday); // "Start again from the real world" does that
+            var r = BigWindow("Go to another year", 960f, 112f + (eras.Count + 1) / 2 * 58f);
             Ui.Label(new Rect(r.x + 24f, r.y + 62f, r.width - 48f, 26f), "The whole map changes to the countries of that time.", Ui.Text);
-            for (int i = 0; i < History.Eras.Count; i++)
+            float half = (r.width - 60f) / 2f;
+            for (int i = 0; i < eras.Count; i++)
             {
-                var era = History.Eras[i];
-                if (era.IsToday) continue; // "Start again from the real world" does that
-                if (!Ui.IconButton(new Rect(r.x + 24f, r.y + 104f + i * 58f, r.width - 48f, 48f), "clock", era.Year + "   " + era.Title)) continue;
+                var era = eras[i];
+                if (!Ui.IconButton(new Rect(r.x + 24f + i % 2 * (half + 12f), r.y + 104f + i / 2 * 58f, half, 48f), "clock", era.Year + "   " + era.Title)) continue;
                 editor.GoTo(era);
                 window = Window.None;
             }

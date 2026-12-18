@@ -97,7 +97,7 @@ namespace Wars
                             "Ask the world for help", () => { if (Recognised >= 5) { Famous(1); Say("The whole world is watching. The soldiers go home."); } else { Give(Stuff.Food, -3); Newcomers(-0.06); Say("Nobody knows your country yet. Nobody comes."); } }));
                         return;
                     }
-                    if (Chance(game.Difficulty == Difficulty.Easy ? 0.15f : game.Difficulty == Difficulty.Normal ? 0.3f : 0.5f) && game.DeclareWar(who, Me))
+                    if (Chance(new[] { 0.15f, 0.3f, 0.5f, 0.65f }[(int)game.Difficulty] * (1f - 0.1f * Mathf.Min(8, S.Levels[(int)Place.MissileBase]))) && game.DeclareWar(who, Me))
                         game.Questions.Add(new Question { Title = "War!", Flag = who.Nation, Yes = "Defend the country", Text = who.Name + " did not forget your answer. Its soldiers are coming! Set traps, dig tunnels and ask for peace." });
                     else Say(who.Name + " was angry about your land, but it found better things to do.");
                     break;
@@ -351,8 +351,8 @@ namespace Wars
                 "Sell the pictures", () => Me.Money += Coins(10),
                 "Keep it a secret", () => { S.NextSpy = game.Month; Say("Your spies like that."); }));
 
-            Add("night", () => S.People < 2000 && S.Soldiers < S.People * 0.15, () => Make("Lights in the dark", "Somebody comes at night, with many lamps. Bandits!", null,
-                "Wake everybody up", () => { if (Chance(0.65f)) { Happier(8f); Say("Everybody came out with sticks and lamps, and the bandits ran away."); } else { Give(Stuff.Food, -2); Newcomers(-0.03); Say("They took a lot of food."); } },
+            Add("night", () => S.People < 2000 && S.Soldiers < S.People * 0.15 && S.Levels[(int)Place.Wall] < 2, () => Make("Lights in the dark", "Somebody comes at night, with many lamps. Bandits!", null,
+                "Wake everybody up", () => { if (S.Levels[(int)Place.Wall] > 0 || Chance(0.65f)) { Happier(8f); Say("Everybody came out with sticks and lamps, and the bandits ran away."); } else { Give(Stuff.Food, -2); Newcomers(-0.03); Say("They took a lot of food."); } },
                 "Give them food", () => { Give(Stuff.Food, -2); Say("They take it and leave."); },
                 "Hide in the ground", () => { Give(Stuff.Food, -1); Give(Stuff.Wood, -1); S.Tunnels = Math.Max(S.Tunnels, game.Month + 10); Say("The tunnels are good. You can use them again."); }));
 
