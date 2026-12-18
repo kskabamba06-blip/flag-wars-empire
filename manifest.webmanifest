@@ -3,7 +3,7 @@
   "name": "Flag Wars: Empire",
   "short_name": "Flag Wars",
   "description": "A free world map war game. Lead any country from 1683 to today, or face the legends of history.",
-  "start_url": "./",
+  "start_url": "./?app",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",

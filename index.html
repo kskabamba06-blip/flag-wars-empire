@@ -163,7 +163,8 @@
   let offer;
   const button = $('install'), arabic = (navigator.language || '').startsWith('ar');
   const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
-  if (navigator.standalone || ['standalone', 'fullscreen'].some(m => matchMedia(`(display-mode: ${m})`).matches)) button.hidden = true; // this is the app already
+  // The installed app opens with ?app (see manifest.webmanifest). Only there the button is not needed.
+  if (navigator.standalone || new URLSearchParams(location.search).has('app')) button.hidden = true;
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; button.hidden = false; });
   addEventListener('appinstalled', () => { offer = null; button.hidden = false; button.textContent = arabic ? 'تم التثبيت' : 'Installed'; button.disabled = true; });
   function showSteps() {
@@ -171,12 +172,12 @@
     const steps = {
       en: { title: 'Install the app', close: 'OK',
         apple: ['Open this page in Safari.', 'Tap the Share button (a square with an arrow up). If you don\'t see it, tap the three dots first.', 'Scroll down and tap "Add to Home Screen", then "Add".'],
-        android: ['Open this page in Chrome.', 'Tap the three dots at the top right.', 'Tap "Add to Home screen" or "Install app", then "Install".', 'Wait a minute, then look for Flag Wars between your apps.'],
-        computer: ['Open this page in Chrome or Edge.', 'Click the install sign at the right end of the address bar.', 'Is there no sign? Then the app may be installed already.'] },
+        android: ['Open this page in Chrome, Edge or Brave.', 'Tap the menu: the three dots or three lines, at the top or the bottom.', 'Tap "Add to Home screen" or "Install app", then "Install".', 'Wait a minute, then look for Flag Wars between your apps.'],
+        computer: ['Open this page in Chrome, Edge or Brave.', 'Click the install sign at the right end of the address bar, or open the menu and choose "Install Flag Wars".', 'Is it not there? Then the app may be installed already: look for Flag Wars in your apps.'] },
       ar: { title: 'تثبيت التطبيق', close: 'حسنًا',
         apple: ['افتح هذه الصفحة في سفاري (Safari).', 'اضغط زر المشاركة (مربع فيه سهم إلى الأعلى). إن لم تجده فاضغط النقاط الثلاث أولًا.', 'انزل إلى الأسفل واضغط «إضافة إلى الشاشة الرئيسية» ثم «إضافة».'],
-        android: ['افتح هذه الصفحة في كروم (Chrome).', 'اضغط النقاط الثلاث في أعلى الشاشة.', 'اضغط «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق» ثم «تثبيت».', 'انتظر دقيقة ثم ابحث عن Flag Wars بين تطبيقاتك.'],
-        computer: ['افتح هذه الصفحة في كروم أو إيدج.', 'اضغط علامة التثبيت في طرف شريط العنوان.', 'لا توجد علامة؟ ربما التطبيق مثبت من قبل.'] },
+        android: ['افتح هذه الصفحة في كروم أو إيدج أو بريف.', 'اضغط القائمة: النقاط الثلاث أو الخطوط الثلاثة، في الأعلى أو الأسفل.', 'اضغط «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق» ثم «تثبيت».', 'انتظر دقيقة ثم ابحث عن Flag Wars بين تطبيقاتك.'],
+        computer: ['افتح هذه الصفحة في كروم أو إيدج أو بريف.', 'اضغط علامة التثبيت في طرف شريط العنوان، أو افتح القائمة واختر «تثبيت Flag Wars».', 'لا تجدها؟ ربما التطبيق مثبت من قبل: ابحث عن Flag Wars بين تطبيقاتك.'] },
     }[arabic ? 'ar' : 'en'];
     const box = $('how');
     box.dir = arabic ? 'rtl' : 'ltr';
