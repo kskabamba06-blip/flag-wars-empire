@@ -397,6 +397,27 @@ namespace Wars
             return -1;
         }
 
+        // ---------- A war that another computer plays (online) ----------
+
+        /// <summary>Only moves what is drawn, toward the places the other computer sent.</summary>
+        public void Show(float seconds)
+        {
+            Clock += seconds;
+            foreach (var u in Units)
+            {
+                u.Seen = Mathf.Min(1f, u.Seen + seconds * 2f);
+                Vector2 way = u.Goal - u.At;
+                float step = Mathf.Max(0.5f, way.magnitude * 0.8f) * seconds;
+                u.At = way.magnitude <= step ? u.Goal : u.At + way.normalized * step;
+            }
+            for (int i = Shots.Count - 1; i >= 0; i--)
+                if ((Shots[i].T += seconds / Shots[i].Time) >= 1f) Shots.RemoveAt(i);
+            for (int i = Blasts.Count - 1; i >= 0; i--)
+                if ((Blasts[i].Age += seconds) > 1.6f) Blasts.RemoveAt(i);
+        }
+
+        internal void ShowAt(float clock) => Clock = clock;
+
         // ---------- Every moment ----------
 
         /// <summary>Plays the war on by some seconds (already multiplied by the speed button).</summary>

@@ -57,9 +57,13 @@ namespace Wars
             return Cell * degreeKm * Cell * degreeKm * Math.Cos(lat);
         }
 
+        /// <summary>When set, every cell that changes hands is written here (online: the host sends them to the other players).</summary>
+        public List<int> Record;
+
         public void SetOwner(int cell, ushort nation)
         {
             Owner[cell] = nation;
+            Record?.Add(cell);
             int tile = cell / W / Tile * (W / Tile) + cell % W / Tile;
             DirtyTiles[tile] = NewTiles[tile] = TouchedTiles[tile] = staleTiles[tile] = NeighbourTiles[tile] = true;
             const int across = W / Tile;

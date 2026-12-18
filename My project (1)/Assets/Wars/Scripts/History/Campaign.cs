@@ -36,6 +36,7 @@ namespace Wars
         public double BankIncome;
         public double FirstPeople;
         internal int Index;
+        internal int NextMercy, NextOffer = 3; // for the other players in an online game
 
         public string Name => Nation.Name;
         public int Strength => Mathf.Clamp(BaseStrength + Training + Bases * 3, 1, 100);
@@ -56,6 +57,7 @@ namespace Wars
     {
         public Ask Kind;
         public string Title, Text, Yes, No;
+        public int Id;               // online: the host's number for it
         public Func<string> Fresh;   // instead of Text: worked out at the moment it is read
         public Func<bool> StillTrue; // when this says no, the question makes no sense any more and goes away
         public MapNation Flag;
@@ -68,7 +70,7 @@ namespace Wars
     /// The game against bots, starting in a historic year: money, buildings, happy or angry people, armies, wars and friends.
     /// It has no drawing in it, so it can be tested on its own. The fighting on the map is in LiveWar.
     /// </summary>
-    public class Campaign
+    public partial class Campaign
     {
         public float MonthSeconds => Legend != null ? Legend.MonthSeconds : Home != null ? 8f : 4f;
         private const int MostWars = 5;
@@ -120,6 +122,8 @@ namespace Wars
 
         private static readonly string[] MonthNames = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
         public string Date => DateOf(Month);
+        /// <summary>How far the month has gone, in seconds.</summary>
+        public float Clock => clock;
         public string DateOf(int month) => MonthNames[(Era.Month - 1 + month) % 12] + " " + Era.YearText((Era.Month - 1 + month) / 12);
 
         public Campaign(EditableMap map, Era era, Difficulty difficulty, int seed = 0, Legend legend = null, bool fromZero = false)
@@ -267,7 +271,7 @@ namespace Wars
         {
             double part = tax == Tax.Low ? 0.011 : tax == Tax.Normal ? 0.016 : 0.023;
             double work = r.Mood < 25f ? 0.5 : r.Mood < 45f ? 0.85 : 1; // angry people stop working
-            double level = r != Player ? new[] { 0.85, 1, 1.25, 1.45 }[(int)Difficulty] : new[] { 1.2, 1, 0.9, 0.8 }[(int)Difficulty];
+            double level = !IsHuman(r) ? new[] { 0.85, 1, 1.25, 1.45 }[(int)Difficulty] : new[] { 1.2, 1, 0.9, 0.8 }[(int)Difficulty];
             return (Economy(r) * part + r.BankIncome) * work * level;
         }
 
@@ -297,11 +301,16 @@ namespace Wars
         public double RecruitPrice(Realm r) => Math.Max(1, Math.Round(Economy(r) * 0.018));
         public double RecruitCount(Realm r) => Math.Round(Natural(r) * 0.15);
         public double TrainPrice(Realm r) => Math.Max(1, Math.Round(Economy(r) * 0.03 * (1 + r.Training * 0.12)));
-        public double GiftPrice(Realm to) => Home != null ? Math.Min(Economy(to) * 0.02, Math.Max(0.0003, Economy(Player) * 0.05)) : Math.Max(1, Math.Round(Math.Min(Economy(to) * 0.02, Player != null ? Economy(Player) * 0.05 : 1e9)));
+        public double GiftPrice(Realm to, Realm from = null)
+        {
+            from ??= Player;
+            return Home != null ? Math.Min(Economy(to) * 0.02, Math.Max(0.0003, Economy(from) * 0.05)) : Math.Max(1, Math.Round(Math.Min(Economy(to) * 0.02, from != null ? Economy(from) * 0.05 : 1e9)));
+        }
 
         /// <summary>Puts up a building on the country's own land. False when it can't.</summary>
         public bool PutUp(Realm r, Build what, Vector2 at)
         {
+            if (Mirror) { Send("build " + (int)what + " " + Num(at.x) + " " + Num(at.y)); return r.Money >= Price(r, what) && Map.NationAt(at) == r.Nation; }
             double price = Price(r, what);
             if (r.Money < price || Map.NationAt(at) != r.Nation) return false;
             r.Money -= price;
@@ -312,6 +321,7 @@ namespace Wars
 
         public bool Recruit(Realm r)
         {
+            if (Mirror) { Send("recruit"); return true; }
             double price = RecruitPrice(r), more = Math.Min(RecruitCount(r), MostTroops(r) - r.Troops);
             if (r.Money < price || more < 1) return false;
             r.Money -= price;
@@ -324,6 +334,7 @@ namespace Wars
 
         public bool Train(Realm r)
         {
+            if (Mirror) { Send("train"); return true; }
             double price = TrainPrice(r);
             if (r.Money < price || r.Strength >= 100 || r.Training >= 40) return false;
             r.Money -= price;
@@ -337,6 +348,7 @@ namespace Wars
         /// <summary>Sends soldiers home: cheaper, and their families are happy.</summary>
         public void SendHome(Realm r)
         {
+            if (Mirror) { Send("home"); return; }
             double fewer = Math.Min(r.Troops * 0.5, RecruitCount(r));
             if (!CanSendHome(r)) return;
             if (WarOf(r)?.Find(r.Nation) is Fighter f)
@@ -351,7 +363,8 @@ namespace Wars
 
         public bool Gift(Realm from, Realm to)
         {
-            double price = GiftPrice(to);
+            if (Mirror) { Send("gift " + to.Index); return from.Money >= GiftPrice(to, from); }
+            double price = GiftPrice(to, from);
             if (from.Money < price) return false;
             from.Money -= price;
             to.Money += price;
@@ -411,15 +424,15 @@ namespace Wars
             }
             Add(r.Tax == Tax.Low ? 14f : r.Tax == Tax.High ? -22f : 0f, r.Tax == Tax.Low ? "low taxes" : "high taxes");
             Add(Mathf.Min(24f, 24f * r.Hospitals / (r.Hospitals + 2f)), "hospitals");
-            float tired = r != Player || Difficulty == Difficulty.Normal ? 1f : Difficulty == Difficulty.Easy ? 0.7f : Difficulty == Difficulty.Hard ? 1.2f : 1.4f;
+            float tired = !IsHuman(r) || Difficulty == Difficulty.Normal ? 1f : Difficulty == Difficulty.Easy ? 0.7f : Difficulty == Difficulty.Hard ? 1.2f : 1.4f;
             if (AgainstLegend(r)) tired = 0.55f;
             if (AtWar(r)) Add(-Mathf.Min(30f, 5f + r.WarMonths * 0.6f) * tired, "tired of war");
             if (r.Money < 0) Add(-16f, "the country is in debt");
-            if (r == Player && r.Money > Economy(r) * 0.6) Add(-(float)Math.Min(28, (r.Money / Economy(r) - 0.6) * 12), "you keep too much money for yourself");
+            if (IsHuman(r) && r.Money > Economy(r) * 0.6) Add(-(float)Math.Min(28, (r.Money / Economy(r) - 0.6) * 12), "you keep too much money for yourself");
             double extra = r.Troops / Natural(r) - 1.3;
             if (extra > 0) Add(-(float)Math.Min(16, extra * 22), "too many soldiers");
-            if (r == Player && Difficulty >= Difficulty.Hard) Add(Difficulty == Difficulty.Hard ? -5f : -10f, Difficulty == Difficulty.Hard ? "a hard life" : "a very hard life");
-            if (r == Player && Difficulty == Difficulty.Easy) Add(6f, "an easy life");
+            if (IsHuman(r) && Difficulty >= Difficulty.Hard) Add(Difficulty == Difficulty.Hard ? -5f : -10f, Difficulty == Difficulty.Hard ? "a hard life" : "a very hard life");
+            if (IsHuman(r) && Difficulty == Difficulty.Easy) Add(6f, "an easy life");
             return Mathf.Clamp(goal, 0f, 100f);
         }
 
@@ -428,7 +441,8 @@ namespace Wars
         /// <summary>Plays on by some seconds (already multiplied by the speed button).</summary>
         public void Play(float seconds)
         {
-            if (Ending != null || Player == null) return;
+            if (Mirror) { Show(seconds); return; }
+            if (Ending != null && !GoesOn || Player == null) return;
             foreach (var war in Wars.ToArray())
             {
                 war.Season = Season;
@@ -439,10 +453,10 @@ namespace Wars
                 foreach (var f in war.Fighters)
                     if (f.Out && !Of(f.Nation).Dead) Fall(Of(f.Nation), f.LastEnemy?.Nation);
                 if (war.Winner >= 0) EndWar(war);
-                if (Ending != null) return;
+                if (Ending != null && !GoesOn) return;
             }
-            OfferMercy();
-            for (clock += seconds; clock >= MonthSeconds && Ending == null; clock -= MonthSeconds) NextMonth();
+            foreach (var h in Humans) OfferMercy(h);
+            for (clock += seconds; clock >= MonthSeconds && (Ending == null || GoesOn); clock -= MonthSeconds) NextMonth();
         }
 
         // A lost city hurts: its people are sad, and the winner takes the gold in its banks.
@@ -451,7 +465,7 @@ namespace Wars
             foreach (var (city, lost, won) in war.Taken)
             {
                 Realm from = Of(lost.Nation), by = Of(won.Nation);
-                if (city.Size == 3 || city.Size == 2 && (from == Player || by == Player)) News.Add(by.Name + " took " + city.NameIn(YearNow) + ".");
+                if (city.Size == 3 || city.Size == 2 && (IsHuman(from) || IsHuman(by))) News.Add(by.Name + " took " + city.NameIn(YearNow) + ".");
                 if (Legend != null || Home != null && (from == Player || by == Player)) continue; // there every battle is already hard enough
                 double gold = Economy(from) * 0.006 * city.Size;
                 from.Mood = Mathf.Max(0f, from.Mood - 1.5f * city.Size);
@@ -496,7 +510,7 @@ namespace Wars
                 {
                     r.Troops = f.Active + f.Reserve;
                     f.Strength = r.Strength;
-                    if (Legend == null && r != Player && Chance(Difficulty == Difficulty.Easy ? 0.04f : Difficulty == Difficulty.Normal ? 0.15f : 0.4f)) r.Strategy = BestWay(r);
+                    if (Legend == null && !IsHuman(r) && Chance(Difficulty == Difficulty.Easy ? 0.04f : Difficulty == Difficulty.Normal ? 0.15f : 0.4f)) r.Strategy = BestWay(r);
                     if (!CanUse(r, r.Strategy)) r.Strategy = WarStrategy.Balanced;
                     f.Strategy = r.Strategy;
                     f.NoShips = NoShipsYet(r);
@@ -518,10 +532,11 @@ namespace Wars
                 r.Money += r.LastIncome - r.LastCosts;
                 r.Mood = Mathf.Clamp(Mathf.MoveTowards(r.Mood, MoodGoal(r), 1f + Mathf.Abs(MoodGoal(r) - r.Mood) * 0.05f), 0f, 100f);
             }
-            foreach (var friend in FriendsOf(Player))
-                if (Feeling(friend, Player) > 30f) Feel(friend, Player, -0.35f); // friendship fades when nobody cares for it
+            foreach (var h in Humans)
+                foreach (var friend in FriendsOf(h))
+                    if (!IsHuman(friend) && Feeling(friend, h) > 30f) Feel(friend, h, -0.35f); // friendship fades when nobody cares for it
             foreach (var r in Realms)
-                if (!r.Dead && !r.Tiny && r != Player) { if (r == Foe) Conquer(); else Think(r); }
+                if (!r.Dead && !r.Tiny && !IsHuman(r)) { if (r == Foe) Conquer(); else Think(r); }
             if (Home != null)
             {
                 PlayerShare = ShareOfWorld(Player);
@@ -529,8 +544,8 @@ namespace Wars
                 Home.Month();
                 WorldFear();
             }
-            else CheckPlayer();
-            if (Ending != null) return;
+            else foreach (var h in Humans) { CheckPlayer(h); if (Over) return; }
+            if (Ending != null && !GoesOn) return;
             if (Legend != null) TellStory();
             HistoryHappens();
             foreach (var war in Wars.ToArray()) ThinkAboutPeace(war);
@@ -576,33 +591,35 @@ namespace Wars
             return Ways.Best(LandOf(r), w => CanUse(r, w), f != null && f.Cells < f.StartCells * 0.85f);
         }
 
-        private void CheckPlayer()
+        private void CheckPlayer(Realm p)
         {
-            var p = Player;
             if (p.Dead) return;
             if (Legend == null && p.WarMonths > 1 && WarOf(p)?.Find(p.Nation) is Fighter own && WarOf(p).FrontLand(own) is float[] land)
             {
                 var best = BestWay(p);
                 if (Ways.Fit(p.Strategy, land) < -0.15f && Ways.Fit(best, land) > 0.15f)
-                    Advise("land", "The land is against you", "\"" + Ways.Names[(int)p.Strategy] + "\" is weak on the land where you fight. \"" + Ways.Names[(int)best] + "\" is much better there. You can change it in the Army window.");
+                    Advise(p, "land", "The land is against you", "\"" + Ways.Names[(int)p.Strategy] + "\" is weak on the land where you fight. \"" + Ways.Names[(int)best] + "\" is much better there. You can change it in the Army window.");
             }
-            if (p.Money < DebtLimit(p)) { Bankrupt(p); if (Ending != null) return; }
+            if (p.Money < DebtLimit(p)) { Bankrupt(p); if (p.Dead || Ending != null && !GoesOn) return; }
             else if (p.Money < 0 && p.LastIncome < p.LastCosts)
-                Advise("money", "You ran out of money!", "You are borrowing money now, and you lose more every month. If you owe too much, your country goes bankrupt. " + (AgainstLegend(p) ? "Raise taxes or send some soldiers home." : "Raise taxes, send soldiers home or make peace."));
+                Advise(p, "money", "You ran out of money!", "You are borrowing money now, and you lose more every month. If you owe too much, your country goes bankrupt. " + (AgainstLegend(p) ? "Raise taxes or send some soldiers home." : "Raise taxes, send soldiers home or make peace."));
 
             p.AngryMonths = p.Mood < 15f ? p.AngryMonths + 1 : 0;
             string calm = AgainstLegend(p) ? "Lower the taxes or build a hospital." : "Lower the taxes, build a hospital or make peace.";
             int patience = Difficulty == Difficulty.Easy ? 12 : Difficulty == Difficulty.Normal ? 8 : 5;
-            if (p.AngryMonths > 0) Advise("furious", "Your people are furious!", "Make them happier in the next " + Months(patience - p.AngryMonths + 1) + ", or they throw you out! " + calm);
-            else if (p.Mood < 30f) Advise("angry", "Your people are angry", "Angry people work less, so you earn less. " + calm);
-            if (p.AngryMonths >= patience) { End(false, "The people were so angry that they threw you out."); return; }
+            if (p.AngryMonths > 0) Advise(p, "furious", "Your people are furious!", "Make them happier in the next " + Months(patience - p.AngryMonths + 1) + ", or they throw you out! " + calm);
+            else if (p.Mood < 30f) Advise(p, "angry", "Your people are angry", "Angry people work less, so you earn less. " + calm);
+            if (p.AngryMonths >= patience) { Lose(p, "The people were so angry that they threw you out."); return; }
 
-            PlayerShare = ShareOfWorld(p);
+            float share = ShareOfWorld(p);
+            if (p == Player) PlayerShare = share;
+            else Shares[p] = share;
             if (Legend != null) CheckLegend();
-            else if (!wonBefore && PlayerShare >= Goal)
+            else if (!wonBefore && share >= GoalOf(p))
             {
                 wonBefore = true;
-                End(true, "You hold " + Mathf.RoundToInt(PlayerShare * 100f) + "% of the world's land. " + p.Name + " rules the world!");
+                if (Guests.Count == 0) End(true, "You hold " + Mathf.RoundToInt(share * 100f) + "% of the world's land. " + p.Name + " rules the world!");
+                else Wins(p, "holds " + Mathf.RoundToInt(share * 100f) + "% of the world's land. " + p.Name + " rules the world!");
             }
         }
 
@@ -610,16 +627,17 @@ namespace Wars
         private static string Count(double people) => people.ToString("N0", CultureInfo.InvariantCulture);
 
         // Tells the player what is going wrong and what to do, but not again and again.
-        private void Advise(string what, string title, string text)
+        private void Advise(Realm p, string what, string title, string text)
         {
+            what += p.Index;
             if (advised.TryGetValue(what, out int last) && Month - last < 30) return;
             advised[what] = Month;
-            Questions.Add(new Question { Title = title, Text = text, Flag = Player.Nation, Yes = "OK" });
+            AskTo(p, new Question { Title = title, Text = text, Flag = p.Nation, Yes = "OK" });
         }
 
         private void Bankrupt(Realm r)
         {
-            if (r == Player && r.Rescues <= 0) { End(false, r.Name + " went bankrupt. There is no money left to run the country."); return; }
+            if (IsHuman(r) && r.Rescues <= 0) { Lose(r, r.Name + " went bankrupt. There is no money left to run the country."); return; }
             r.Rescues--;
             r.Money = Math.Round(Economy(r) * 0.03);
             r.Troops = Math.Round(r.Troops * 0.5);
@@ -627,10 +645,10 @@ namespace Wars
             if (f != null) { f.Active *= 0.5; f.Reserve *= 0.5; }
             r.Mood -= 20f;
             for (int i = Buildings.Count - 1; i >= 0; i--)
-                if (Buildings[i].Kind == Build.Bank && Map.NationAt(Buildings[i].At) == r.Nation) Buildings.RemoveAt(i);
+                if (Buildings[i].Kind == Build.Bank && Map.NationAt(Buildings[i].At) == r.Nation) { Buildings.RemoveAt(i); BuildingsGone++; }
             CountBuildings();
-            if (r == Player)
-                Questions.Add(new Question { Title = "You went bankrupt!", Flag = r.Nation, Yes = "I'll be careful", Text = "All your banks closed and half of your soldiers went home. " + (r.Rescues > 0 ? "You can be saved " + r.Rescues + " more time." : "Next time the game is over.") });
+            if (IsHuman(r))
+                AskTo(r, new Question { Title = "You went bankrupt!", Flag = r.Nation, Yes = "I'll be careful", Text = "All your banks closed and half of your soldiers went home. " + (r.Rescues > 0 ? "You can be saved " + r.Rescues + " more time." : "Next time the game is over.") });
             else News.Add(r.Name + " went bankrupt.");
         }
 
@@ -654,13 +672,14 @@ namespace Wars
             LiveWar a = WarOf(from), b = WarOf(on);
             if (a != null && a == b) return on.Name + " fights on your side in this war.";
             if (a != null && b != null) return on.Name + " is busy in another war. Finish yours first.";
-            if (a == null && b == null && Wars.Count >= MostWars + (from == Player || from == Foe ? 2 : 0)) return "There are too many wars in the world right now.";
+            if (a == null && b == null && Wars.Count >= MostWars + (IsHuman(from) || from == Foe ? 2 : 0)) return "There are too many wars in the world right now.";
             return null;
         }
 
         /// <summary>Starts a war, or joins the war the other country is already in. Friends may join in.</summary>
         public bool DeclareWar(Realm from, Realm on, bool betrayal = false, bool history = false)
         {
+            if (Mirror) { Send("war " + on.Index); return true; }
             if (WhyNoWar(from, on) != null) return false;
             if (AreFriends(from, on)) betrayal = true;
             friends.Remove(Key(from, on));
@@ -679,7 +698,8 @@ namespace Wars
                 Wars.Add(war);
             }
             News.Add(betrayal ? from.Name + " betrayed " + on.Name + " and attacks!" : from.Name + " declared war on " + on.Name + "!");
-            if (from == Player) { from.Mood -= betrayal ? 12f : 5f; if (betrayal) foreach (var r in Realms) Feel(Player, r, -12f); }
+            if (IsHuman(from)) { from.Mood -= betrayal ? 12f : 5f; if (betrayal) foreach (var r in Realms) Feel(from, r, -12f); }
+            if (IsHuman(on) && on != Player && IsHuman(from)) AskTo(on, new Question { Title = "War!", Flag = from.Nation, Yes = "Defend the country", Text = from.Name + " declared war on you." });
             CallFriends(war, on, from, history ? 0.97f : 0.8f, history);
             if (!betrayal) CallFriends(war, from, on, history ? 0.97f : 0.55f, history);
             return true;
@@ -707,11 +727,11 @@ namespace Wars
             {
                 if (friend.Tiny || AtWar(friend) || war.Find(friend.Nation) != null) continue;
                 if (AreFriends(friend, against)) continue; // stays out of a fight between two friends
-                if (friend == Player)
+                if (IsHuman(friend))
                 {
                     var asks = who;
                     var f = friend;
-                    Questions.Add(new Question
+                    AskTo(f, new Question
                     {
                         Kind = Ask.Help, Title = asks.Name + " asks for help", Flag = asks.Nation, Yes = "Join the war", No = "Stay out",
                         Fresh = () => WhoFights(war, asks, side) + " You have " + Count(f.Troops) + ". If you stay out, your alliance ends.",
@@ -727,7 +747,7 @@ namespace Wars
                     News.Add(friend.Name + " joined the war on the side of " + first.Name + ".");
                     if (andTheirs) CallFriends(war, friend, against, chance * 0.9f, false, first);
                 }
-                else if (who == Player)
+                else if (IsHuman(who))
                 {
                     friends.Remove(Key(friend, who));
                     Feel(friend, who, -20f);
@@ -767,6 +787,7 @@ namespace Wars
                 foreach (var f in war.Fighters) Moved.Add(f.Nation);
                 foreach (var pair in war.Heirs()) heirs[pair.Key] = pair.Value;
             }
+            Settled?.Invoke(heirs); // the other players settle the same land, in the same moment
             Map.KeepBorders(heirs, true);
             LandVersion++;
             CountLand();
@@ -803,7 +824,7 @@ namespace Wars
         {
             r.Dead = true;
             r.Troops = 0;
-            if (r == Player) End(false, r.Name + " lost the war" + (to != null ? " against " + to.Name : "") + ". Your country is gone.");
+            if (IsHuman(r)) Lose(r, r.Name + " lost the war" + (to != null ? " against " + to.Name : "") + ". Your country is gone.");
         }
 
         /// <summary>A country makes peace with everyone it fights. Everybody keeps the land they hold.</summary>
@@ -816,7 +837,7 @@ namespace Wars
             war.Leave(f);
             BackHome(r, f);
             News.Add(r.Name + " made peace.");
-            if (r == Player)
+            if (IsHuman(r))
                 foreach (var other in war.Fighters)
                     if (other.Side == f.Side && !other.Out) Feel(r, Of(other.Nation), -20f); // left alone in the war
             if (!war.Fighters.Exists(x => x.Side == 0 && !x.Out) || !war.Fighters.Exists(x => x.Side == 1 && !x.Out)) EndWar(war, true);
@@ -839,39 +860,42 @@ namespace Wars
                 else { theirs += power; land += f.Cells / (double)Math.Max(1, f.StartCells); count++; }
             }
             double chance = 0.25 + 0.5 * (ours / Math.Max(1, theirs) - 0.8) + 0.8 * (1 - land / Math.Max(1, count)) + war.Clock / MonthSeconds * 0.012;
-            return Mathf.Clamp01((float)chance - (Difficulty >= Difficulty.Hard && r == Player ? (Difficulty == Difficulty.Hard ? 0.15f : 0.25f) : 0f));
+            return Mathf.Clamp01((float)chance - (Difficulty >= Difficulty.Hard && IsHuman(r) ? (Difficulty == Difficulty.Hard ? 0.15f : 0.25f) : 0f));
         }
 
         /// <summary>After a "no" the player must wait a few months before asking again. For peace, ask with the player's own country.</summary>
         public bool CanAsk(Realm r) => Month >= r.AskAgain;
 
         /// <summary>The player asks for peace. False when the enemy says no.</summary>
-        public bool AskForPeace()
+        public bool AskForPeace(Realm who = null)
         {
-            if (!CanAsk(Player)) return false;
-            Player.AskAgain = Month + 3;
-            if (!Chance(PeaceChance(Player)))
+            who ??= Player;
+            if (Mirror) { Send("peace"); return false; }
+            if (!CanAsk(who)) return false;
+            who.AskAgain = Month + 3;
+            if (!Chance(PeaceChance(who)))
             {
-                News.Add("The enemy said no to peace. Try again later.");
+                News.Add(who == Player || !IsHuman(who) ? "The enemy said no to peace. Try again later." : "The enemies of " + who.Name + " said no to peace.");
                 return false;
             }
-            MakePeace(Player);
+            MakePeace(who);
             return true;
         }
 
         // A player who is losing badly can give up the land that is lost instead of the whole country: often on easy, sometimes on normal, never on hard.
-        private void OfferMercy()
+        private void OfferMercy(Realm p)
         {
-            if (Difficulty >= Difficulty.Hard || Legend != null || Month < nextMercy) return;
-            var me = WarOf(Player)?.Find(Player.Nation);
+            if (Difficulty >= Difficulty.Hard || Legend != null || p.Dead || Month < (p == Player ? nextMercy : p.NextMercy)) return;
+            var me = WarOf(p)?.Find(p.Nation);
             if (me == null || me.Cells > me.StartCells * 0.45 && me.Active + me.Reserve > me.StartTroops * 0.12) return;
-            nextMercy = Month + (Difficulty == Difficulty.Easy ? 6 : 60);
-            Questions.Add(new Question
+            if (p == Player) nextMercy = Month + (Difficulty == Difficulty.Easy ? 6 : 60);
+            else p.NextMercy = Month + (Difficulty == Difficulty.Easy ? 6 : 60);
+            AskTo(p, new Question
             {
-                Title = "You are losing the war!", Flag = Player.Nation, Yes = "Make peace", No = "Fight on",
+                Title = "You are losing the war!", Flag = p.Nation, Yes = "Make peace", No = "Fight on",
                 Text = "Your enemies offer you peace. They keep the land they took, and you keep the rest of your country. If you fight on, you can lose everything.",
-                StillTrue = () => AtWar(Player),
-                OnYes = () => MakePeace(Player),
+                StillTrue = () => AtWar(p),
+                OnYes = () => MakePeace(p),
             });
         }
 
@@ -884,20 +908,20 @@ namespace Wars
             foreach (var f in war.Fighters.ToArray())
             {
                 var r = Of(f.Nation);
-                if (f.Out || r == Player || r == Foe || r.Dead || !Wars.Contains(war) || InLegendWar(r)) continue;
+                if (f.Out || IsHuman(r) || r == Foe || r.Dead || !Wars.Contains(war) || InLegendWar(r)) continue;
                 double left = f.Cells / (double)Math.Max(1, f.StartCells);
                 double army = (f.Active + f.Reserve) / f.StartTroops;
                 float wants = (left < 0.7 ? 0.06f : 0f) + (army < 0.3 ? 0.08f : 0f) + (r.Mood < 25f ? 0.06f : 0f) + (r.WarMonths > 48 ? 0.04f : 0f);
                 if (!Chance(wants)) continue;
-                bool playerIsEnemy = AreEnemies(Player, r) && !Player.Dead;
-                if (!playerIsEnemy) { if (Chance(PeaceChance(r) + 0.3f)) MakePeace(r); continue; }
-                if (Questions.Exists(q => q.Flag == f.Nation) || Month < r.AskAgain) continue;
+                var human = Humans.Find(h => !h.Dead && AreEnemies(h, r));
+                if (human == null) { if (Chance(PeaceChance(r) + 0.3f)) MakePeace(r); continue; }
+                if (Asked(human, f.Nation) || Month < r.AskAgain) continue;
                 r.AskAgain = Month + 8;
-                Questions.Add(new Question
+                AskTo(human, new Question
                 {
                     Kind = Ask.Peace, Title = r.Name + " wants peace", Flag = f.Nation, Yes = "Make peace", No = "Fight on",
                     Text = "They stop fighting, and everybody keeps the land they hold now.",
-                    StillTrue = () => AreEnemies(Player, r),
+                    StillTrue = () => AreEnemies(human, r),
                     OnYes = () => MakePeace(r),
                 });
                 return;
@@ -924,17 +948,20 @@ namespace Wars
         public bool FollowsLegend(Realm r) => Foe != null && AreFriends(r, Foe);
 
         /// <summary>The player asks for friendship. False when they say no.</summary>
-        public bool AskToBeFriends(Realm r)
+        public bool AskToBeFriends(Realm r, Realm from = null)
         {
+            from ??= Player;
+            if (Mirror) { Send("friends " + r.Index); return false; }
+            if (IsHuman(r)) { AskHumanFriend(from, r); return false; }
             if (!CanAsk(r)) return false;
-            if (!Chance(FriendChance(Player, r)))
+            if (!Chance(FriendChance(from, r)))
             {
                 r.AskAgain = Month + 3;
-                Feel(Player, r, -4f);
-                News.Add(r.Name + " does not want to be your ally now. A gift may help.");
+                Feel(from, r, -4f);
+                News.Add(r.Name + " does not want to be " + (from == Player ? "your" : from.Name + "'s") + " ally now. A gift may help.");
                 return false;
             }
-            MakeFriends(Player, r);
+            MakeFriends(from, r);
             return true;
         }
 
@@ -947,6 +974,7 @@ namespace Wars
 
         public void EndFriendship(Realm a, Realm b)
         {
+            if (Mirror) { Send("unfriend " + b.Index); return; }
             friends.Remove(Key(a, b));
             Feel(a, b, -30f);
             News.Add(a.Name + " and " + b.Name + " are not allies any more.");
@@ -982,54 +1010,54 @@ namespace Wars
             float eager = new[] { 0.4f, 1f, 1.9f, 2.6f }[(int)Difficulty];
             if (Legend != null) eager *= 0.5f; // the story is about the legend
             if (Chance(0.02f)) LookForFriend(r);
-            if (Legend == null && AreFriends(r, Player) && MayBetray(r, eager)) return;
+            if (Legend == null && Humans.Exists(h => AreFriends(r, h) && MayBetray(r, eager, h))) return;
             if (r.Mood < 40f || r.Money < 0 || Month - r.PeaceSince < 24 || Month < 8 || Wars.Count >= MostWars) return;
             if (Chance(0.006f * eager)) LookForWar(r, eager);
         }
 
         // After a war the player has some quiet time to build the country up again.
-        private bool PlayerRests => Month - Player.PeaceSince < (Difficulty == Difficulty.Easy ? 30 : Difficulty == Difficulty.Normal ? 15 : 5);
+        private bool PlayerRests => Rests(Player);
+        private bool Rests(Realm h) => Month - h.PeaceSince < (Difficulty == Difficulty.Easy ? 30 : Difficulty == Difficulty.Normal ? 15 : 5);
 
         // A friend turns on the player when it feels little for them and they look weak.
-        private bool MayBetray(Realm r, float eager)
+        private bool MayBetray(Realm r, float eager, Realm h)
         {
-            if (Home != null && (Home.S.People < 5000 || Home.S.BaseUntil > Month || !AreNeighbours(r, Player))) return false;
-            if (Month < 12 || PlayerRests || !AreNeighbours(r, Player) && !Chance(0.3f)) return false;
+            if (Home != null && (Home.S.People < 5000 || Home.S.BaseUntil > Month || !AreNeighbours(r, h))) return false;
+            if (Month < 12 || Rests(h) || !AreNeighbours(r, h) && !Chance(0.3f)) return false;
             float chance = 0.005f * eager;
-            float feeling = Feeling(r, Player);
+            float feeling = Feeling(r, h);
             chance *= feeling > 85f ? 0.15f : feeling > 50f ? 0.7f : 1.8f;
-            if (Might(r) > Might(Player)) chance *= 1.8f;
-            if (AtWar(Player)) chance *= 1.5f;
+            if (Might(r) > Might(h)) chance *= 1.8f;
+            if (AtWar(h)) chance *= 1.5f;
             if (!Chance(chance)) return false;
-            if (!DeclareWar(r, Player, true)) return false;
-            Questions.Add(new Question { Title = "Betrayed!", Flag = r.Nation, Yes = "They will be sorry", Text = r.Name + " was your ally, but now its army attacks you." });
+            if (!DeclareWar(r, h, true)) return false;
+            AskTo(h, new Question { Title = "Betrayed!", Flag = r.Nation, Yes = "They will be sorry", Text = r.Name + " was your ally, but now its army attacks you." });
             return true;
         }
 
         private void LookForFriend(Realm r)
         {
             if (FriendsOf(r).Count >= 3 || FollowsLegend(r)) return;
-            bool strong = Might(r) > Might(Player) * 0.5; // far away countries only ask the player when both are strong
-            if (Home != null && (Home.S.People < 1000 || !Home.Knows(r))) strong = false;
-            bool room = (Home == null || Home.S.People >= 1000 && Home.Knows(r)) && Month >= nextOffer && FriendsOf(Player).Count < 5;
+            bool Strong(Realm h) => Might(r) > Might(h) * 0.5 && (Home == null || Home.S.People >= 1000 && Home.Knows(r)); // far away countries only ask a player when both are strong
+            bool Room(Realm h) => (Home == null || Home.S.People >= 1000 && Home.Knows(r)) && Month >= (h == Player ? nextOffer : h.NextOffer) && FriendsOf(h).Count < 5;
             var near = Realms.FindAll(x => !x.Dead && !x.Tiny && x != r && !AreFriends(x, r) && !FollowsLegend(x) && Feeling(x, r) > -20f
-                                           && (x != Player || room) && (AreNeighbours(x, r) || x == Player && strong && Chance(0.2f)));
+                                           && (!IsHuman(x) || Room(x)) && (AreNeighbours(x, r) || IsHuman(x) && Strong(x) && Chance(0.2f)));
             if (near.Count == 0) return;
             var other = near[random.Next(near.Count)];
-            if (other != Player)
+            if (!IsHuman(other))
             {
                 if (Chance(FriendChance(r, other))) MakeFriends(r, other);
                 return;
             }
-            if (Questions.Exists(q => q.Flag == r.Nation)) return;
-            nextOffer = Month + 9;
-            Questions.Add(new Question
+            if (Asked(other, r.Nation)) return;
+            if (other == Player) nextOffer = Month + 9; else other.NextOffer = Month + 9;
+            AskTo(other, new Question
             {
                 Kind = Ask.Friends, Title = r.Name + " wants to be your ally", Flag = r.Nation, Yes = "Make an alliance", No = "No, thank you",
                 Text = "Allies help each other in a war. But be careful: an ally can betray you.",
-                StillTrue = () => !r.Dead && !AreEnemies(r, Player) && !AreFriends(r, Player),
-                OnYes = () => { if (!r.Dead && !AreEnemies(r, Player)) MakeFriends(r, Player); },
-                OnNo = () => Feel(r, Player, -8f),
+                StillTrue = () => !r.Dead && !AreEnemies(r, other) && !AreFriends(r, other),
+                OnYes = () => { if (!r.Dead && !AreEnemies(r, other)) MakeFriends(r, other); },
+                OnNo = () => Feel(r, other, -8f),
             });
         }
 
@@ -1041,11 +1069,11 @@ namespace Wars
             {
                 if (x.Dead || x.Tiny || x == r || x == Foe || Legend != null && x == Player || AreFriends(x, r) || !AreNeighbours(x, r) || AtWar(x)) continue;
                 if (x == Player && Home != null && (Home.S.BaseUntil > Month || Home.S.People < 20000 || Feeling(r, Player) > -15f)) continue; // too small to matter
-                if (x == Player && (PlayerRests || Month < (Difficulty == Difficulty.Easy ? 48 : Difficulty == Difficulty.Normal ? 18 : 8))) continue;
+                if (IsHuman(x) && (Rests(x) || Month < (Difficulty == Difficulty.Easy ? 48 : Difficulty == Difficulty.Normal ? 18 : 8))) continue;
                 double help = 0;
                 foreach (var f in FriendsOf(x)) help += Might(f) * 0.4;
                 double score = Might(r) / Math.Max(1, Might(x) + help) * (1 - Feeling(x, r) / 150.0) * (0.7 + random.NextDouble() * 0.6);
-                if (x == Player) score *= (0.75 + 0.25 * eager) * (Home == null ? 1 : 1 - 0.08 * Mathf.Min(8, Home.S.Levels[(int)Place.MissileBase]));
+                if (IsHuman(x)) score *= (0.75 + 0.25 * eager) * (Home == null ? 1 : 1 - 0.08 * Mathf.Min(8, Home.S.Levels[(int)Place.MissileBase]));
                 score = Math.Min(score, 3 + random.NextDouble());
                 if (score <= bestScore) continue;
                 bestScore = score;
@@ -1053,7 +1081,7 @@ namespace Wars
             }
             if (best == null) return;
             DeclareWar(r, best);
-            if (best == Player) Questions.Add(new Question { Title = "War!", Flag = r.Nation, Yes = "Defend the country", Text = r.Name + " declared war on you." });
+            if (IsHuman(best)) AskTo(best, new Question { Title = "War!", Flag = r.Nation, Yes = "Defend the country", Text = r.Name + " declared war on you." });
         }
 
         // ---------- From Zero ----------
@@ -1230,9 +1258,9 @@ namespace Wars
                 Realm from = ById(w.from), on = ById(w.to);
                 if (from == null || on == null || from.Dead || on.Dead || AreEnemies(from, on)) continue;
                 if (from == Foe && from != null) { LegendAttacks(on, true); continue; }
-                if (from == Player && Month > 0)
+                if (IsHuman(from) && Month > 0)
                 {
-                    Questions.Add(new Question
+                    AskTo(from, new Question
                     {
                         Kind = Ask.War, Title = "A big decision", Flag = on.Nation, Yes = "Declare war", No = "Keep the peace",
                         Text = "In the real " + Era.YearText((Era.Month - 1 + Month) / 12) + ", " + from.Name + " went to war with " + on.Name + ". What do you do?",
@@ -1241,9 +1269,9 @@ namespace Wars
                     });
                     continue;
                 }
-                if (from != Player && Month > 0 && AreFriends(from, on)) continue;
+                if (!IsHuman(from) && Month > 0 && AreFriends(from, on)) continue;
                 bool started = DeclareWar(from, on, false, true);
-                if (started && on == Player) Questions.Add(new Question { Title = "War!", Flag = from.Nation, Yes = "Defend the country", Text = from.Name + " declared war on you." });
+                if (started && IsHuman(on)) AskTo(on, new Question { Title = "War!", Flag = from.Nation, Yes = "Defend the country", Text = from.Name + " declared war on you." });
             }
         }
 

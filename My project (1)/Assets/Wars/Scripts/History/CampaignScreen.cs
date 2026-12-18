@@ -13,7 +13,7 @@ namespace Wars
     /// </summary>
     public partial class CampaignScreen : MonoBehaviour, IMapScreen
     {
-        private enum Page { Year, Country, Play }
+        private enum Page { Year, Country, Play, Online }
         private enum Window { None, Build, Money, People, Army, World, Help, Jobs, Work, Invent, Dig, Market, Soldiers, Laws, Peace, Paper, HomeHelp }
 
         private static readonly Color Ours = new Color(0.16f, 0.55f, 0.95f), Theirs = new Color(0.88f, 0.16f, 0.2f), Good = new Color(0.1f, 0.58f, 0.25f), Bad = new Color(0.82f, 0.13f, 0.15f);
@@ -73,16 +73,26 @@ namespace Wars
 
         // ---------- Opening and closing ----------
 
-        public void Open(bool withLegends, bool fromZero = false)
+        public void Open(bool withLegends, bool fromZero = false, bool withFriends = false)
         {
             enabled = true;
             pressedHere = false;
             error = null;
-            if (withLegends != legends || fromZero != home) // the other game is safe in its own file
+            if (withLegends != legends || fromZero != home || withFriends != online || withFriends && net == null) // the other game is safe in its own file
             {
+                if (online) { net?.Leave(); net = null; }
                 NewGame();
                 legends = withLegends;
                 home = fromZero;
+                online = withFriends;
+            }
+            if (online)
+            {
+                cam = Camera.main;
+                mapCamera = FindAnyObjectByType<MapCamera>();
+                if (net == null) OpenOnline();
+                if (View != null) View.gameObject.SetActive(page != Page.Year && page != Page.Online);
+                return;
             }
             cam = Camera.main;
             mapCamera = FindAnyObjectByType<MapCamera>();
@@ -97,6 +107,7 @@ namespace Wars
 
         public void Close()
         {
+            if (online && net != null) { net.Leave(); net = null; NewGame(); }
             if (Watching) movie.Close();
             Save();
             enabled = false;
@@ -113,7 +124,7 @@ namespace Wars
 
         private void Save()
         {
-            if (Game == null || !changed || Watching) return;
+            if (Game == null || !changed || Watching || online) return;
             changed = false;
             try
             {
@@ -168,6 +179,7 @@ namespace Wars
             if (!MakeMap()) return;
             era = next;
             Map.GoTo(era);
+            if (OnlineHost) net.ChooseYear(era.Year, (int)difficulty);
             if (legend != null) Paint(Map.NationById(legend.Nation), LegendColor);
             MakeView();
             View.Names.Quiet(Nobody);
@@ -297,7 +309,8 @@ namespace Wars
                 loadAt = -1f;
                 if (home && loadLand != null) StartHome(); else if (loadEra != null) GoTo(loadEra); else Continue();
             }
-            if (Map == null || View == null || page == Page.Year) { EarthBackdrop.Season = -1f; return; }
+            if (online) UpdateOnline();
+            if (Map == null || View == null || page == Page.Year || page == Page.Online) { EarthBackdrop.Season = -1f; return; }
             EarthBackdrop.Season = page == Page.Play ? Game.Season : (era.Month - 0.5f) / 12f;
 
             if (GameInput.CancelPressed)
@@ -317,7 +330,7 @@ namespace Wars
 
         private bool ZoomedIn => cam.orthographicSize < 34f; // from farther away the names show, and the numbers don't
 
-        private bool Waiting => paused || window != Window.None || placing != null || Game.Questions.Count > 0 || Game.Ending != null;
+        private bool Waiting => !online && (paused || window != Window.None || placing != null || Game.Questions.Count > 0 || Game.Ending != null);
 
         private void PlayOn()
         {
@@ -328,7 +341,7 @@ namespace Wars
             if (Game.Ending != null && Game.Won && legend != null && !Beaten(legend)) { PlayerPrefs.SetInt("Beat " + legend.Id, 1); PlayerPrefs.Save(); }
             if (!Waiting)
             {
-                Game.Play(Mathf.Min(Time.unscaledDeltaTime, 0.1f) * Speeds[home ? 0 : speed]);
+                Game.Play(Mathf.Min(Time.unscaledDeltaTime, 0.1f) * Speeds[home || online ? 0 : speed]);
                 if (home) HomeLooks();
                 changed = true;
             }
@@ -403,8 +416,9 @@ namespace Wars
 
             if (error != null) DrawError();
             else if (loadAt >= 0f || movieAt >= 0f) Ui.Label(Panel(Ui.Middle(400f, 90f)), movieAt >= 0f ? "Making your movie..." : "Going back in time...", Ui.Centre);
+            else if (page == Page.Online) DrawOnline();
             else if (page == Page.Year) { if (home) DrawFreeLands(); else if (legends) DrawLegends(); else DrawYears(); }
-            else if (page == Page.Country) { if (home) DrawFounder(); else DrawChooseCountry(); }
+            else if (page == Page.Country) { if (home) DrawFounder(); else if (online) DrawLobby(); else DrawChooseCountry(); }
             else DrawPlay(repaint);
             Ui.Begin();
 
@@ -448,7 +462,7 @@ namespace Wars
             Ui.Label(new Rect(r.x + 28f, r.y + 70f, r.width - 56f, 60f), error, Ui.Text);
             if (!Ui.IconButton(new Rect(r.x + 28f, r.yMax - 66f, 180f, 44f), "check", "OK", true)) return;
             error = null;
-            if (Map == null) GetComponent<MainMenu>().Open();
+            if (Map == null || online && net == null && page != Page.Online) { if (online) OpenOnline(); else GetComponent<MainMenu>().Open(); }
         }
 
         // ---------- Before the game: the year, how hard, the country ----------
@@ -456,8 +470,9 @@ namespace Wars
         private void DrawYears()
         {
             float tall = Mathf.Min(746f, Ui.Height);
-            var r = Dialog("Which year do you want to go to?", 1396f, tall, false);
-            if (Ui.IconButton(new Rect(r.xMax - 150f, r.y + 18f, 122f, 42f), "menu", "Menu")) { GetComponent<MainMenu>().Open(); return; }
+            var r = Dialog(online ? "Room " + (net?.Room.Code ?? "...") + ": which year do you all go to?" : "Which year do you want to go to?", 1396f, tall, false);
+            if (online && Ui.IconButton(new Rect(r.xMax - 150f, r.y + 18f, 122f, 42f), "close", "Leave")) { LeaveOnline(); return; }
+            if (!online && Ui.IconButton(new Rect(r.xMax - 150f, r.y + 18f, 122f, 42f), "menu", "Menu")) { GetComponent<MainMenu>().Open(); return; }
             float y = r.y + 80f;
             var eras = History.Eras;
             const int across = 4;
@@ -475,7 +490,8 @@ namespace Wars
                 if (GUI.Button(box, GUIContent.none, GUIStyle.none)) Load(eras[i]);
             }
             var last = new Rect(r.x + 28f + eras.Count % across * (wide + 14f), y + eras.Count / across * (high + 12f), wide, high);
-            if (saved != null)
+            if (online) Ui.Label(new Rect(last.x + 4f, last.y + 8f, wide - 8f, high - 8f), "The others in the room see the year you pick. Tell them the room code: " + (net?.Room.Code ?? "..."), Ui.Small);
+            else if (saved != null)
             {
                 string who = "your country";
                 var old = History.Eras.Find(x => x.Year == saved.year)?.Find(saved.player);
@@ -674,7 +690,7 @@ namespace Wars
             else if (Selected != null && Selected != Game.Player.Nation) DrawCard(Game.Of(Selected));
             GUI.enabled = true;
             if (Game == null || !covered) return;
-            if (Game.Ending != null) DrawEnding();
+            if (Game.Ending != null) { if (online) DrawOnlineEnding(); else DrawEnding(); }
             else if (Game.Questions.Count > 0) DrawQuestion(Game.Questions[0]);
             else if (window == Window.Build) DrawBuild();
             else if (window == Window.Money) DrawMoney();
@@ -780,7 +796,7 @@ namespace Wars
         private void DrawBar()
         {
             const float b = 88f;
-            int buttons = legend != null ? 10 : 11; // in Face the Legends time can't go faster
+            int buttons = online ? 8 : legend != null ? 10 : 11; // in Face the Legends time can't go faster; online the world goes on for everybody: no pause, no speed, no movie
             var r = Panel(new Rect(Ui.Width / 2f - b * buttons / 2f - 12f, Ui.Height - 102f, b * buttons + 24f, 84f));
             float x = r.x + 12f;
             bool Button(string icon, string text, bool on)
@@ -788,17 +804,17 @@ namespace Wars
                 x += b;
                 return Ui.BarButton(new Rect(x - b + 2f, r.y + 8f, b - 4f, r.height - 16f), icon, text, on);
             }
-            if (Button("menu", "Menu", false)) { GetComponent<MainMenu>().Open(); return; }
+            if (Button("menu", online ? "Leave" : "Menu", false)) { if (online) AskLeave(); else GetComponent<MainMenu>().Open(); return; }
             if (Button("bank", "Build", window == Window.Build)) Toggle(Window.Build);
             if (Button("coin", "Money", window == Window.Money)) Toggle(Window.Money);
             if (Button("people", "People", window == Window.People)) Toggle(Window.People);
             if (Button("swords", "Army", window == Window.Army)) Toggle(Window.Army);
             if (Button("globe", "World", window == Window.World)) Toggle(Window.World);
-            if (Button("movie", "Movie", false)) SoonMovie();
+            if (!online && Button("movie", "Movie", false)) SoonMovie();
             if (Button("moon", "Night", EarthBackdrop.Night)) EarthBackdrop.Night = !EarthBackdrop.Night;
             if (Button("help", "Help", window == Window.Help)) Toggle(Window.Help);
-            if (Button(paused ? "play" : "pause", paused ? "Go on" : "Pause", paused)) paused = !paused;
-            if (legend == null && Button("speed", Speeds[speed] + "x", false)) speed = (speed + 1) % Speeds.Length;
+            if (!online && Button(paused ? "play" : "pause", paused ? "Go on" : "Pause", paused)) paused = !paused;
+            if (!online && legend == null && Button("speed", Speeds[speed] + "x", false)) speed = (speed + 1) % Speeds.Length;
         }
 
         private void SoonMovie() => movieAt = Time.unscaledTime + 0.05f; // one frame later, so that the message can be seen
@@ -824,7 +840,7 @@ namespace Wars
             float x = r.x + 22f;
             if (Ui.Flag(new Vector2(x + 34f, r.y + 36f), 40f, FlagLibrary.Get(n.Nation.Flag))) x += 88f;
             bool friend = Game.AreFriends(me, n), enemy = Game.AreEnemies(me, n);
-            Ui.Label(new Rect(x, r.y + 10f, r.xMax - x - 60f, 32f), n.Name, new GUIStyle(Ui.Title) { fontSize = 22, wordWrap = false });
+            Ui.Label(new Rect(x, r.y + 10f, r.xMax - x - 60f, 32f), PlayerName(n) is string who ? n.Name + "  (" + who + ")" : n.Name, new GUIStyle(Ui.Title) { fontSize = 22, wordWrap = false });
             string state = enemy ? "At war with you" : friend ? "Your ally" : Game.AtWar(n) ? "Fighting another war" : "At peace";
             float feeling = Game.Feeling(me, n);
             string likes = enemy ? "" : friend ? feeling > 70f ? ", very loyal" : feeling > 45f ? ", loyal" : ", may betray you" : feeling > 35f ? ", likes you" : feeling < -35f ? ", hates you" : "";
@@ -856,7 +872,8 @@ namespace Wars
                 if (!Game.CanAsk(me)) Ui.Label(Spot(0), "Ask again in " + Campaign.Months(me.AskAgain - Game.Month), Ui.SmallCentre);
                 else if (Ui.IconButton(Spot(0), "flag", "Ask for peace (" + Mathf.RoundToInt(Game.PeaceChance(me) * 100f) + "%)", true))
                 {
-                    Say(Game.AskForPeace() ? "Peace!" : "They said no.");
+                    if (Guest) { Game.AskForPeace(); Say("You asked for peace."); }
+                    else Say(Game.AskForPeace() ? "Peace!" : "They said no.");
                     paused = false;
                 }
                 Ui.Label(new Rect(Spot(1).x, y + 2f, w * 2f + 12f, 40f), "Both sides keep the land they hold now.", Ui.Small);
@@ -872,8 +889,12 @@ namespace Wars
             else if (n.Tiny) Ui.Label(Spot(1), "Too small to be an ally", Ui.SmallCentre);
             else if (Game.FollowsLegend(n)) Ui.Label(Spot(1), "Marches with " + legend.Name, Ui.SmallCentre);
             else if (!Game.CanAsk(n)) Ui.Label(Spot(1), "Ask again in " + Campaign.Months(n.AskAgain - Game.Month), Ui.SmallCentre);
+            else if (PlayerName(n) != null) { if (Ui.IconButton(Spot(1), "people", "Ask to be allies")) { Game.AskToBeFriends(n); Say("You asked " + PlayerName(n) + ". Wait for the answer."); } }
             else if (Ui.IconButton(Spot(1), "people", "Be allies (" + Mathf.RoundToInt(Game.FriendChance(me, n) * 100f) + "%)"))
-                Say(Game.AskToBeFriends(n) ? n.Name + " is your ally now!" : n.Name + " said no. A gift may help.");
+            {
+                if (Guest) { Game.AskToBeFriends(n); Say("You asked " + n.Name + "."); }
+                else Say(Game.AskToBeFriends(n) ? n.Name + " is your ally now!" : n.Name + " said no. A gift may help.");
+            }
             if (Ui.IconButton(Spot(2), "coin", "Gift " + Cash(Game.GiftPrice(n))))
                 Say(Game.Gift(me, n) ? n.Name + " is happy with your gift." : "You don't have enough money.");
         }

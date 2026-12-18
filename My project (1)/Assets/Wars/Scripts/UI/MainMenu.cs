@@ -5,7 +5,7 @@ namespace Wars
     /// <summary>The start screen: play against bots in a historic year, face a legend, or open the map editor.</summary>
     public class MainMenu : MonoBehaviour
     {
-        private enum Mode { Menu, Editor, History, Legends, FromZero }
+        private enum Mode { Menu, Editor, History, Legends, FromZero, Online }
 
         private Mode mode;
         private bool choosing; // the list of languages is open
@@ -34,7 +34,7 @@ namespace Wars
             bool canClick = GUI.enabled;
             if (choosing) GUI.enabled = false; // the list lies on top
             bool update = NewVersion.Number != null;
-            var r = Ui.Middle(1180f, (CanQuit ? 584f : 506f) + (update ? 72f : 0f));
+            var r = Ui.Middle(1180f, (CanQuit ? 584f : 506f) + (update ? 72f : 0f) + 74f);
             float wide = (r.width - 96f) / 2f, second = r.x + 56f + wide;
             GUI.Box(r, GUIContent.none, Ui.Panel);
             Ui.Label(new Rect(r.x, r.y + 14f, r.width, 90f), "FLAG WARS", Ui.Big);
@@ -48,7 +48,8 @@ namespace Wars
                    "Find an empty land, start with ten people and nothing, and build a country. Can it become an empire?", Mode.FromZero);
             Choice(new Rect(second, r.y + 320f, wide, 154f), "globe", "World Map Editor",
                    "Change the real world, and watch live wars between any countries you choose.", Mode.Editor);
-            if (update && Ui.IconButton(new Rect(r.center.x - 200f, r.y + 492f, 400f, 58f), "star", "New version " + NewVersion.Number + ": get it", true)) NewVersion.OpenSite();
+            if (Ui.IconButton(new Rect(r.x + 40f, r.y + 490f, r.width - 80f, 60f), "people", "Play online with friends", true)) Show(Mode.Online);
+            if (update && Ui.IconButton(new Rect(r.center.x - 200f, r.y + 566f, 400f, 58f), "star", "New version " + NewVersion.Number + ": get it", true)) NewVersion.OpenSite();
             if (CanQuit && Ui.IconButton(new Rect(r.center.x - 100f, r.yMax - 83f, 200f, 52f), "close", "Quit")) Application.Quit();
             GUI.enabled = canClick;
             DrawLanguages();
@@ -89,12 +90,13 @@ namespace Wars
         {
             mode = next;
             if (next == Mode.Editor) editor.Open(); else editor.Close();
-            if (next == Mode.History || next == Mode.Legends || next == Mode.FromZero) history.Open(next == Mode.Legends, next == Mode.FromZero); else history.Close();
+            bool map = next == Mode.History || next == Mode.Legends || next == Mode.FromZero || next == Mode.Online;
+            if (map) history.Open(next == Mode.Legends, next == Mode.FromZero, next == Mode.Online); else history.Close();
             if (backdrop != null) backdrop.SetVisible(next == Mode.Menu);
             if (mapCamera == null) return;
             mapCamera.enabled = next != Mode.Menu;
             if (next == Mode.Editor) mapCamera.Use(editor.IsPointerOverUi, editor.View, leftDrag: true);
-            else if (next == Mode.History || next == Mode.Legends || next == Mode.FromZero) mapCamera.Use(history.IsPointerOverUi, history.View, leftDrag: true);
+            else if (map) mapCamera.Use(history.IsPointerOverUi, history.View, leftDrag: true);
             else mapCamera.Use(null, null, leftDrag: false);
         }
     }
