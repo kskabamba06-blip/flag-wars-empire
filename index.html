@@ -94,8 +94,8 @@
     <p>One player makes a room and tells the others its code. Everybody picks a country, and then you all play in one world, up to 8 players. Ask each other to be allies, or declare war on each other. Online play needs internet; everything else works without it.</p>
     <figure><img src="online.jpg" width="1280" height="694" loading="lazy" alt="Two friends play online: France gets a question from the German Empire, led by another player, asking to be allies"></figure>
     <h2>Start a country from zero</h2>
-    <p>Find a real land that nobody wants, like Bir Tawil, with ten people and almost nothing. Give your country a name and a flag. Farm, dig for gold and oil, and mix things to invent glass, swords, tanks and even more. Every few months you must choose, and the game remembers. Ask the world to recognise you, make allies, and be good to every people you rule, or a rebellion can take your whole empire.</p>
-    <figure><img src="zero.jpg" width="1280" height="720" loading="lazy" alt="A young country in the desert: houses, a farm, a market, a laboratory and people walking under their own flag"></figure>
+    <p>Find a real land that nobody wants, like Bir Tawil, with ten people and almost nothing. Give your country a name and a flag. Farm, dig for gold and oil, and mix things to invent glass, swords, tanks and even more. Watch your buildings grow, and use the arrows to go from your farms to your town and your army. Every few months you must choose, and the game remembers. Ask the world to recognise you, make allies, and be good to every people you rule, or a rebellion can take your whole empire.</p>
+    <figure><img src="zero.jpg" width="1280" height="720" loading="lazy" alt="A big city built from zero: clean streets with cars and buses, tall houses, a palace, a market and arrows to the farms and the army"></figure>
     <h2>The land decides how you fight</h2>
     <p>Guerrilla is strong in mountains and forests. Fast attack is strong on flat land and in deserts. Strong defence holds cities. The game shows you the best way to fight where you are. And about 60 more countries of the old years have a flag now.</p>
     <h2>A real map</h2>
@@ -133,7 +133,7 @@
   <div id="loading"><strong>Flag Wars: Empire</strong><div id="track"><div id="bar"></div></div><p id="note" role="status">Downloading the game</p></div>
 </div>
 <script>
-  const $ = id => document.getElementById(id), DIR = 'game-2.0/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 7908766]], "framework": [["framework.js.unityweb", 90688]], "code": [["code.wasm.unityweb", 12972788]]};
+  const $ = id => document.getElementById(id), DIR = 'game-2.1/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 7913936]], "framework": [["framework.js.unityweb", 90708]], "code": [["code.wasm.unityweb", 12977033]]};
   const canvas = $('unity-canvas'), note = $('note');
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // the right button drags the map
   const keeper = new Promise(ok => { // the helper that keeps the game on this device; never wait long for it
@@ -240,7 +240,7 @@
       note.textContent = 'Starting';
       await createUnityInstance(canvas, {
         dataUrl: link(data), frameworkUrl: link(framework, 'text/javascript'), codeUrl: link(code), streamingAssetsUrl: 'StreamingAssets',
-        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '2.0',
+        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '2.1',
         autoSyncPersistentDataPath: true, cacheControl: () => 'no-store', devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       }, p => { $('bar').style.width = 90 + 10 * p + '%'; });
       $('loading').remove();
