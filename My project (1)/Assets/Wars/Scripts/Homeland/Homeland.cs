@@ -29,7 +29,6 @@ namespace Wars
         public static readonly double[] Worth = { 8, 4, 12, 9, 5, 40, 30, 80, 1500 }; // dollars
         public static readonly string[] LawNames = { "Free school", "Open borders", "Every faith is respected", "Food for the poor", "Everyone serves in the army" };
         public static readonly string[] LawTips = { "More ideas, but it costs money.", "More people come, and more spies too.", "The people you rule stay calm.", "It costs food, and people love it.", "Two times as many soldiers, but nobody likes it." };
-        public static readonly string[] WonderNames = { "Giant tower", "Huge statue", "Hanging gardens" };
 
         [Serializable] public class Person { public string Name; public int Job = -1, Talent; public string Hero = ""; }
 
@@ -62,7 +61,8 @@ namespace Wars
             public double[] Have = { 80, 80, 12, 12, 8, 0, 0, 0, 0 };
             public int[] Jobs = { 4, 2, 2, 0, 1, 1, 0 };
             public int[] Levels = new int[Places];
-            public int Building = -1, Wonder = -1, WonderStep, Green;
+            public int Building = -1, Green;
+            public int Wonder = -1, WonderStep; // only in old games: there are no wonders any more
             public double WorkLeft, WorkAll;
             public List<string> Known = new List<string>(), Tried = new List<string>(), Friendly = new List<string>(), Used = new List<string>();
             public string Hint = "";
@@ -70,6 +70,10 @@ namespace Wars
             public int[] Ground = new int[TilesWide * TilesHigh]; // what lies there
             public bool[] Dug = new bool[TilesWide * TilesHigh];
             public bool[] Mines = new bool[9];
+            public int[] Deep = new int[0]; // the second layer, far below
+            public bool[] DeepDug = new bool[0];
+            public bool DeepOpen;
+            public int LastDeep = -9, BigMines;
             public int LastDig = -9, NextAsk, NextChoice = 4, Traps, Tunnels, NextNight, NextSpy, NextPlan, WorkAwayUntil = -1, BaseUntil = -1;
             public string WorkAwayFor = "", BaseOf = "";
             public double WorkAway;
@@ -113,6 +117,7 @@ namespace Wars
             for (int i = 0; i < Parts; i++) S.Leaders.Add(NewPerson());
             GiveJobs();
             HideRiches();
+            HideDeepRiches();
         }
 
         public Homeland(Campaign campaign, State saved)
@@ -123,9 +128,19 @@ namespace Wars
             random = new System.Random();
             if (S.Levels.Length < Places) // saved before there were army buildings; the wonder had number 8 then
             {
-                if (S.Building == 8) S.Building = WonderPlace;
+                if (S.Building == 8) S.Building = OldWonder;
                 Array.Resize(ref S.Levels, Places);
             }
+            if (S.Building == OldWonder || S.WonderStep > 0) // the wonder is gone: its wood and stone come back
+            {
+                double back = Math.Max(400, S.People * 1.6) * S.WonderStep;
+                if (S.Building == OldWonder) { back += S.WorkAll / 0.4; S.Building = -1; S.WorkLeft = S.WorkAll = 0; }
+                S.Have[2] += back;
+                S.Have[3] += back;
+            }
+            S.Wonder = -1;
+            S.WonderStep = 0;
+            if (S.Deep == null || S.Deep.Length < S.Ground.Length) HideDeepRiches();
         }
 
         // ---------- People ----------
@@ -206,7 +221,7 @@ namespace Wars
                     return n * 3.6 * land * LevelHelp(Place.Farm, 0.18) * (Knows("Bread") ? 1.2 : 1) * (Knows("Canal") ? 1.35 : 1);
                 case Job.Water: return n * 7 * Land.Water * LevelHelp(Place.Well, 0.15) * (Knows("Water machine") ? 2.5 : 1) * (S.Used.Contains("lake") ? 1.5 : 1);
                 case Job.Gatherer: return n * 3.4 * LevelHelp(Place.Workshop, 0.15) * (Knows("Truck") ? 1.3 : 1);
-                case Job.Miner: return n * 1.3 * Land.Mine * LevelHelp(Place.Workshop, 0.12) * (Knows("Steam engine") ? 1.5 : 1);
+                case Job.Miner: return n * 1.3 * (1 + 0.15 * S.BigMines) * Land.Mine * LevelHelp(Place.Workshop, 0.12) * (Knows("Steam engine") ? 1.5 : 1);
                 case Job.Builder: return n * LevelHelp(Place.Workshop, 0.12) * (Knows("Steam engine") ? 1.3 : 1) * (Knows("Truck") ? 1.2 : 1);
                 case Job.Scientist: return n * LevelHelp(Place.Lab, 0.3) * (Knows("Paper") ? 1.25 : 1) * (Knows("Books") ? 1.4 : 1) * (Knows("Computer") ? 2 : 1) * (Knows("Phone") ? 1.2 : 1) * (S.Laws[(int)Law.School] ? 1.35 : 1);
                 default: return n;
@@ -260,7 +275,7 @@ namespace Wars
             if (Knows("Medicine")) Add(4f, "medicine");
             if (Knows("Phone")) Add(3f, "phones");
             if (Knows("Super medicine")) Add(6f, "super medicine");
-            Add(S.WonderStep * 3f, "your wonder");
+            Add(Mathf.Min(9f, Better * 0.5f), "your beautiful buildings");
             Add(S.Green, "a green land");
             if (S.Laws[(int)Law.Share]) Add(7f, "food for the poor");
             if (S.Laws[(int)Law.School]) Add(4f, "free school");
@@ -281,7 +296,7 @@ namespace Wars
 
         /// <summary>Dollars that one person brings the country in a month.</summary>
         public double PerPerson => 14 * (1 + 0.3 * Invented) * LevelHelp(Place.Market, 0.1) * (0.6 + Math.Min(1.0, Recognised / 70.0)) * (Knows("Truck") ? 1.15 : 1) * (Knows("Ship") ? 1.15 : 1)
-                                   * (1 + 0.2 * S.Firsts) * (1 + 0.05 * S.WonderStep) * LevelHelp(Place.Port, 0.04) * Happy;
+                                   * (1 + 0.2 * S.Firsts) * (1 + 0.005 * Better) * (S.Used.Contains("deepheat") ? 1.1 : 1) * LevelHelp(Place.Port, 0.04) * Happy;
         private double TaxPart => Me.Tax == Tax.Low ? 0.75 : Me.Tax == Tax.High ? 1.35 : 1;
 
         public double Income()
@@ -343,28 +358,12 @@ namespace Wars
             return true;
         }
 
-        public const int WonderPlace = 20;
-        public double WonderPrice => Math.Max(400, Math.Round(S.People * 1.6));
+        private const int OldWonder = 20; // what old games call the wonder in State.Building
 
-        public string WhyNoWonder()
-        {
-            if (S.Building >= 0) return "Your builders are busy.";
-            if (S.WonderStep >= 3) return "Your wonder is finished.";
-            if (S.People < 300) return "You need at least 300 people.";
-            return S.Have[2] < WonderPrice || S.Have[3] < WonderPrice ? "You need more wood and stone." : null;
-        }
-
-        public bool StartWonder(int which)
-        {
-            if (WhyNoWonder() != null) return false;
-            if (S.Wonder < 0) S.Wonder = which;
-            double price = WonderPrice;
-            S.Have[2] -= price;
-            S.Have[3] -= price;
-            S.Building = WonderPlace;
-            S.WorkLeft = S.WorkAll = price * 0.4;
-            return true;
-        }
+        /// <summary>A building looks better, and bigger, at level 7 and again at level 14.</summary>
+        public static int LookOf(int level) => level >= 14 ? 3 : level >= 7 ? 2 : 1;
+        /// <summary>How many times a building of this country has changed into a better one.</summary>
+        public int Better { get { int n = 0; foreach (int level in S.Levels) n += LookOf(level) - 1; return n; } }
 
         public double GreenPrice => Math.Max(30, Math.Round(S.People * 1.5));
         public bool CanPlant => S.Green < 10 && S.Have[1] >= GreenPrice && S.NextPlan <= game.Month;
@@ -385,19 +384,11 @@ namespace Wars
             if (S.Building < 0) return;
             S.WorkLeft -= Math.Max(0.35, Output(Job.Builder));
             if (S.WorkLeft > 0) return;
-            if (S.Building == WonderPlace)
-            {
-                S.WonderStep++;
-                game.News.Add("Your wonder is growing: step " + S.WonderStep + " of 3.");
-                if (S.WonderStep == 3) Print("A wonder of the world!", "Tourists from everywhere come to see it in " + Me.Name + ".");
-            }
-            else
-            {
-                S.Levels[S.Building]++;
-                game.News.Add("Ready: " + PlaceNames[S.Building] + ", level " + S.Levels[S.Building] + ".");
-                if (S.Building == 0 && S.Levels[0] == TownLevel) Print("A town now!", Me.Name + " is not a village any more. It has roads now, and a palace for its leaders.");
-                if (S.Building == 0 && S.Levels[0] == CityLevel) Print("A real city!", "Tall houses, busy roads and lights everywhere. The village of ten people is a city now.");
-            }
+            int level = ++S.Levels[S.Building];
+            game.News.Add("Ready: " + PlaceNames[S.Building] + ", level " + level + ".");
+            if (LookOf(level) > LookOf(level - 1)) game.News.Add("A new and better building: " + PlaceNames[S.Building] + "!");
+            if (S.Building == 0 && level == TownLevel) Print("A town now!", Me.Name + " is not a village any more. It has roads now, and a palace for its leaders.");
+            if (S.Building == 0 && level == CityLevel) Print("A real city!", "Tall houses, busy roads and lights everywhere. The village of ten people is a city now.");
             S.Building = -1;
         }
 
@@ -458,6 +449,76 @@ namespace Wars
             S.Have[3] += Math.Max(4, S.People * 0.3);
             S.Have[4] += Math.Max(4, S.People * 0.3);
             return "Only stones and sand.";
+        }
+
+        // The deep layer: a machine has to be bought once, and every hole costs millions.
+        private void HideDeepRiches()
+        {
+            S.Deep = new int[S.Ground.Length];
+            S.DeepDug = new bool[S.Ground.Length];
+            var spots = new List<int>();
+            for (int i = 0; i < S.Deep.Length; i++) spots.Add(i);
+            // 5 to 8 = a giant mine of iron, coal, oil or gold, 12 = diamonds, 13 = heat from the middle of the Earth, 14 = the bones of a dinosaur
+            foreach (int what in new[] { 5, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8, 8, 8, 12, 12, 12, 12, 12, 13, 14, 14 })
+            {
+                int k = random.Next(spots.Count);
+                S.Deep[spots[k]] = what;
+                spots.RemoveAt(k);
+            }
+        }
+
+        /// <summary>In millions, like all money.</summary>
+        public const double DrillPrice = 50;
+        /// <summary>One deep hole, in millions. A rich country pays more.</summary>
+        public double DeepPrice => Math.Max(5, Math.Round(Income() * 0.5));
+        public bool CanDigDeep => S.DeepOpen && S.LastDeep < game.Month && Me.Money >= DeepPrice;
+
+        public bool BuyDrill()
+        {
+            if (S.DeepOpen || Me.Money < DrillPrice) return false;
+            Me.Money -= DrillPrice;
+            S.DeepOpen = true;
+            Print("The giant drill", "A machine as tall as a tower goes deep into the ground of " + Me.Name + ". Nobody knows what is down there.");
+            return true;
+        }
+
+        /// <summary>Digs one deep hole. Returns what was found, in words.</summary>
+        public string DigDeep(int tile)
+        {
+            if (!CanDigDeep || S.DeepDug[tile]) return null;
+            double price = DeepPrice;
+            Me.Money -= price;
+            S.DeepDug[tile] = true;
+            S.LastDeep = game.Month;
+            int what = S.Deep[tile];
+            if (what >= 5 && what <= 8)
+            {
+                string name = StuffNames[what].ToLowerInvariant();
+                S.Have[what] += Math.Max(100, S.People * 5) * (what == 8 ? 0.1 : 1);
+                S.BigMines++;
+                S.Mines[what] = true;
+                if (!Knows(StuffNames[what])) S.Known.Add(StuffNames[what]);
+                return "A giant mine of " + name + "! All your miners get more now.";
+            }
+            if (what == 12)
+            {
+                Me.Money += price * 3;
+                return "Diamonds! You sold them for $" + Ui.Short(Math.Round(price * 3) * 1e6) + ".";
+            }
+            if (what == 13)
+            {
+                S.Used.Add("deepheat");
+                Print("Heat from the deep", "Hot water from far below gives " + Me.Name + " free power for ever.");
+                return "Heat from the middle of the Earth! It brings you 10% more money for ever.";
+            }
+            if (what == 14)
+            {
+                S.Ideas += Math.Max(200, S.People * 3);
+                Print("A dinosaur!", "Workers found giant bones deep under " + Me.Name + ". Scientists from the whole world want to see them.");
+                return "The bones of a dinosaur! Your scientists have many new ideas.";
+            }
+            S.Have[3] += Math.Max(50, S.People);
+            return "Only hard stone, but a lot of it.";
         }
 
         // ---------- Inventing ----------

@@ -242,6 +242,7 @@ namespace Wars
             DrawStocks();
             DrawNews();
             DrawHomeBar();
+            if (village) DrawLandArrows();
             if (Selected != null && Game.Of(Selected) is Realm gone && gone.Dead) Select(null);
             if (!village && Selected != null && Selected != Game.Player.Nation) DrawHomeCard(Game.Of(Selected));
             if (village && !covered && Event.current.type == EventType.MouseUp && Event.current.button == 0)
@@ -249,7 +250,8 @@ namespace Wars
                 bool onPanel = WarSound.Covers(GameInput.PointerScreen);
                 foreach (var p in panels) onPanel |= p.Contains(Event.current.mousePosition);
                 int place = onPanel ? -1 : villageView.At(Event.current.mousePosition);
-                if (place == (int)Place.Lab) window = Window.Invent;
+                if (place == VillageView.MinePlace) { window = Window.Dig; digText = null; }
+                else if (place == (int)Place.Lab) window = Window.Invent;
                 else if (place == (int)Place.Market) window = Window.Market;
                 else if (place == (int)Place.Barracks) window = Window.Soldiers;
                 else if (place >= 0) { window = Window.Work; armyTab = place > (int)Place.Barracks && place < Homeland.Places; }
@@ -334,9 +336,25 @@ namespace Wars
             }
         }
 
-        private static string BuildName(int what) => what == Homeland.WonderPlace ? "Your wonder" : Homeland.PlaceNames[what];
+        private static string BuildName(int what) => Homeland.PlaceNames[what];
         /// <summary>1.5, 26, 4,300 or 12k: short enough for a small box.</summary>
         private static string Few(double n) => n < 9.95 ? n.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) : n < 99500 ? Math.Floor(n).ToString("N0", System.Globalization.CultureInfo.InvariantCulture) : n < 995000 ? Math.Round(n / 1000) + "k" : (n / 1e6).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "m";
+
+        // The arrows at both sides go to the next land: the farms, the town and the army.
+        private void DrawLandArrows()
+        {
+            int land = villageView.Land;
+            float y = Ui.Height - 270f;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                int to = land + side;
+                if (to < 0 || to >= VillageView.Lands) continue;
+                var r = Panel(new Rect(side < 0 ? 20f : Ui.Width - 126f, y, 106f, 104f), Ui.Dark);
+                Ui.Icon(new Rect(r.center.x - 24f, r.y + 12f, 48f, 48f), side < 0 ? "left" : "right", r.Contains(Event.current.mousePosition) ? new Color(1f, 0.85f, 0.4f) : Color.white);
+                Ui.Label(new Rect(r.x + 4f, r.y + 68f, r.width - 8f, 28f), VillageView.LandNames[to], White(17, TextAnchor.MiddleCenter));
+                if (GUI.Button(r, GUIContent.none, GUIStyle.none)) { villageView.Land = to; WarSound.Click(); }
+            }
+        }
 
         private void DrawHomeBar()
         {
@@ -491,7 +509,7 @@ namespace Wars
                 if (i == Homeland.FirstArmy && !armyTab) continue; // the barracks are with the army
                 var row = new Rect(x + k % 2 * 478f, y + k / 2 * 104f, 466f, 96f);
                 Ui.Round(row, new Color(0.1f, 0.2f, 0.5f, 0.05f));
-                string picture = i == 0 ? Home.Land.Cold ? "igloo" : "mud" : VillageView.PlacePictures[i];
+                string picture = i == 0 ? VillageView.HouseLook(Home.Land, s.Levels[0]) : VillageArt.Look(VillageView.PlacePictures[i], s.Levels[i]);
                 GUI.DrawTexture(new Rect(row.x + 8f, row.y + 10f, 76f, 76f), VillageArt.Get(picture));
                 Ui.Label(new Rect(row.x + 94f, row.y + 8f, 230f, 28f), Homeland.PlaceNames[i] + ", level " + s.Levels[i], new GUIStyle(Ui.Title) { fontSize = 18, wordWrap = false });
                 Ui.Label(new Rect(row.x + 94f, row.y + 36f, 230f, 24f), Homeland.PlaceTips[i], new GUIStyle(Ui.Small) { fontSize = 13, wordWrap = false });
@@ -516,13 +534,8 @@ namespace Wars
             }
             var left = new Rect(x, y, 466f, 130f);
             Ui.Round(left, new Color(1f, 0.8f, 0.2f, 0.12f));
-            Ui.Label(new Rect(left.x + 16f, left.y + 8f, 430f, 28f), "A wonder of the world, step " + s.WonderStep + " of 3", new GUIStyle(Ui.Title) { fontSize = 18, wordWrap = false });
-            string no = Home.WhyNoWonder();
-            Ui.Label(new Rect(left.x + 16f, left.y + 36f, 430f, 24f), no ?? "Each step needs " + Few(Home.WonderPrice) + " wood and stone.", Coloured(Ui.Small, no == null ? Good : Ui.Soft));
-            GUI.enabled = no == null;
-            if (s.Wonder >= 0) { if (s.WonderStep < 3 && Ui.IconButton(new Rect(left.x + 16f, left.y + 70f, 300f, 46f), "plus", Homeland.WonderNames[s.Wonder], no == null)) Home.StartWonder(s.Wonder); }
-            else for (int i = 0; i < 3; i++) if (Ui.IconButton(new Rect(left.x + 12f + i * 150f, left.y + 70f, 144f, 46f), null, Homeland.WonderNames[i], no == null)) Home.StartWonder(i);
-            GUI.enabled = true;
+            Ui.Label(new Rect(left.x + 16f, left.y + 8f, 430f, 28f), "Better buildings", new GUIStyle(Ui.Title) { fontSize = 18, wordWrap = false });
+            Ui.Label(new Rect(left.x + 16f, left.y + 38f, 430f, 80f), "Every building changes into a better one at level 7 and again at level 14. Beautiful buildings make people happy, bring money and make you famous.", Ui.Small);
             var right = new Rect(x + 478f, y, 466f, 130f);
             Ui.Round(right, new Color(0.3f, 0.7f, 0.2f, 0.12f));
             Ui.Label(new Rect(right.x + 16f, right.y + 8f, 430f, 28f), "Make the land green, " + s.Green + " of 10", new GUIStyle(Ui.Title) { fontSize = 18, wordWrap = false });
@@ -625,7 +638,10 @@ namespace Wars
         {
             var r = Dialog("Dig in the ground", 820f, 620f, true);
             var s = Home.S;
+            if (Ui.IconButton(new Rect(r.xMax - 404f, r.y + 14f, 150f, 42f), "stone", "Near the top", !deepTab)) { deepTab = false; digText = null; }
+            if (Ui.IconButton(new Rect(r.xMax - 246f, r.y + 14f, 150f, 42f), "coin", "Very deep", deepTab)) { deepTab = true; digText = null; }
             float x = r.x + 28f, y = r.y + 62f;
+            if (deepTab) { DrawDeep(x, y); return; }
             Ui.Label(new Rect(x, y, 764f, 50f), "Iron, coal, oil and gold lie under your land, and maybe something very old. Digging one hole costs " + Few(Home.DigPrice) + " food, and you can dig once a month.", Ui.Text);
             y += 64f;
             const float size = 88f;
@@ -649,6 +665,42 @@ namespace Wars
             bool mine = false;
             for (int i = 5; i < 9; i++) mine |= s.Mines[i];
             if (mine && s.Jobs[(int)Job.Miner] == 0) Ui.Label(new Rect(x, y + 32f, 764f, 26f), "You found something! Give somebody the job of miner in the People window.", Coloured(Ui.Centre, Ui.Accent));
+        }
+
+        private bool deepTab;
+
+        // The second layer: a giant drill opens it, and every hole costs millions.
+        private void DrawDeep(float x, float y)
+        {
+            var s = Home.S;
+            Ui.Label(new Rect(x, y, 764f, 50f), s.DeepOpen ? "Giant mines and diamonds lie far below. One hole costs " + Cash(Home.DeepPrice) + ", and you can dig one deep hole a month." : "Far below lie giant mines, diamonds and things nobody has ever seen. First you need a giant drill.", Ui.Text);
+            y += 64f;
+            const float size = 88f;
+            bool can = Home.CanDigDeep;
+            for (int i = 0; i < s.Deep.Length; i++)
+            {
+                var tile = new Rect(x + 14f + i % Homeland.TilesWide * (size + 4f), y + i / Homeland.TilesWide * 72f, size, 68f);
+                Color rock = Color.Lerp(new Color(0.3f, 0.27f, 0.36f), new Color(0.55f, 0.25f, 0.18f), i / Homeland.TilesWide / 4f + 0.12f * Mathf.Repeat(i * 0.37f, 1f)); // hotter and hotter
+                Ui.Round(tile, s.DeepDug[i] ? new Color(0.12f, 0.1f, 0.13f) : can && tile.Contains(Event.current.mousePosition) ? Color.Lerp(rock, Color.white, 0.35f) : rock);
+                if (s.DeepDug[i])
+                {
+                    int what = s.Deep[i];
+                    string icon = what >= 5 && what <= 8 ? StuffIcons[what] : what == 12 ? "diamond" : what == 13 ? "fire" : what == 14 ? "flask" : "stone";
+                    Ui.Icon(new Rect(tile.center.x - 18f, tile.center.y - 24f, 36f, 36f), icon, what >= 5 && what <= 8 ? what == 6 || what == 7 ? new Color(0.65f, 0.62f, 0.7f) : StuffColors[what] : what == 12 ? new Color(0.6f, 0.95f, 1f) : what == 13 ? new Color(1f, 0.55f, 0.2f) : what == 14 ? new Color(0.95f, 0.92f, 0.8f) : new Color(1f, 1f, 1f, 0.25f));
+                    if (what >= 5) Ui.Label(new Rect(tile.x, tile.yMax - 22f, tile.width, 20f), what <= 8 ? Homeland.StuffNames[what] : what == 12 ? "Diamonds" : what == 13 ? "Heat" : "Dinosaur", new GUIStyle(White(13, TextAnchor.MiddleCenter)));
+                }
+                else if (can && GUI.Button(tile, GUIContent.none, GUIStyle.none)) { digText = Home.DigDeep(i); changed = true; WarSound.Click(); }
+            }
+            y += 5f * 72f + 12f;
+            if (!s.DeepOpen)
+            {
+                bool rich = Game.Player.Money >= Homeland.DrillPrice;
+                GUI.enabled = rich;
+                if (Ui.IconButton(new Rect(x + 182f, y, 400f, 48f), "coin", "Buy the giant drill: " + Cash(Homeland.DrillPrice), rich) && Home.BuyDrill()) { changed = true; WarSound.Win(); }
+                GUI.enabled = true;
+                return;
+            }
+            Ui.Label(new Rect(x, y, 764f, 30f), digText ?? (can ? "Click a place to dig there." : s.LastDeep >= Game.Month ? "The drill must cool down. You can dig again next month." : "You don't have enough money for that."), new GUIStyle(Ui.Title) { fontSize = 19, alignment = TextAnchor.MiddleCenter });
         }
 
         private void DrawMarket()
@@ -725,8 +777,7 @@ namespace Wars
             float size = 150f + t.Size * 34f;
             var old = GUI.color;
             GUI.color = Ui.Exact(VillageView.TankColors[t.Colour]);
-            GUI.DrawTexture(new Rect(picture.center.x - size / 2f, picture.yMax - size * 0.98f, size, size), VillageArt.Get("tank"));
-            for (int i = 1; i < t.Gun; i++) Ui.Fill(new Rect(picture.center.x + size * 0.08f, picture.yMax - size * (0.43f + i * 0.05f), size * (0.4f + i * 0.06f), size * 0.03f), new Color(0.55f, 0.55f, 0.55f));
+            GUI.DrawTexture(new Rect(picture.center.x - size / 2f, picture.yMax - size * 0.98f, size, size), VillageArt.Get("tank" + Mathf.Clamp(t.Gun, 1, 3) + Mathf.Clamp(t.Armour, 1, 3)));
             GUI.color = old;
             y += 224f;
             GUI.SetNextControlName("tank");
@@ -910,7 +961,7 @@ namespace Wars
             Way("coin", few ? "Money: you need " + Ui.Short(Home.RichPeople) + " people first" : Home.RichPlace > 1 ? "Money: your people are number " + rank + " in the world, and the top 3 is enough" : "Money: your people are number " + rank + " in the world",
                 few ? (float)(Home.AllPeople / Home.RichPeople) * 0.5f : Mathf.Min(1f, Home.RichPlace / (float)rank), s.WonRich);
             Way("globe", "Empire: you hold " + Percent(Game.PlayerShare) + " of the land, and you need " + Mathf.RoundToInt(Home.LandGoal * 100f) + "%", Game.PlayerShare / Home.LandGoal, s.WonEmpire);
-            Ui.Label(new Rect(x, y + 2f, w, 26f), "How famous you are: " + Mathf.RoundToInt(Home.Fame) + " of 100. Inventions, a wonder and more people make you famous.", Ui.Small);
+            Ui.Label(new Rect(x, y + 2f, w, 26f), "How famous you are: " + Mathf.RoundToInt(Home.Fame) + " of 100. Inventions, better buildings and more people make you famous.", Ui.Small);
             y += 36f;
 
             var rows = new List<(string text, Realm realm, Color color)> { ("Your allies", null, Good) };
@@ -953,9 +1004,9 @@ namespace Wars
             {
                 "You lead ten people in " + Home.Land.Name + ". Nobody in the world knows " + Game.Player.Name + " yet.",
                 "First they need food and water. Give people jobs in the People window. If the numbers on the left are red, change something fast!",
-                "Build more houses, and more people come. Wood and stone come from your gatherers.",
+                "Build more houses, and more people come. Wood and stone come from your gatherers. The arrows at the sides go to your farms and to your army.",
                 "Mix two things in the Invent window. Sand and fire make glass. What do stone and wood make?",
-                "Dig every month to find iron, coal, oil and gold. You need them for swords, machines, tanks and aircraft.",
+                "Dig every month to find iron, coal, oil and gold. You need them for swords, machines, tanks and aircraft. A rich country can also dig very deep.",
                 "Every 3 to 7 months you must choose something. Your people and the world remember it.",
                 "Open the map and click a country: ask it to recognise you, become allies, send a spy or declare war. Big countries have real allies who help them!",
                 "When you take another country, respect its people and their faith. If you don't, a fitnah begins, and you can lose everything.",

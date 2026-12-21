@@ -34,6 +34,8 @@ namespace Wars
             ["cut"] = p => Line(p, -0.35f, -0.35f, 0.45f, 0.85f, 0.1f) || Line(p, 0.35f, -0.35f, -0.45f, 0.85f, 0.1f) || Ring(p - new Vector2(-0.45f, -0.55f), 0.24f, 0.09f) || Ring(p - new Vector2(0.45f, -0.55f), 0.24f, 0.09f),
             ["find"] = p => Ring(p - new Vector2(-0.15f, 0.15f), 0.52f, 0.12f) || Line(p, 0.27f, -0.27f, 0.75f, -0.75f, 0.14f),
             ["star"] = Star,
+            ["right"] = p => Line(p, -0.25f, 0.6f, 0.35f, 0f, 0.14f) || Line(p, 0.35f, 0f, -0.25f, -0.6f, 0.14f),
+            ["left"] = p => Line(p, 0.25f, 0.6f, -0.35f, 0f, 0.14f) || Line(p, -0.35f, 0f, 0.25f, -0.6f, 0.14f),
             ["home"] = p => Triangle(p, 0f, 0.9f, -0.95f, 0.05f, 0.95f, 0.05f) || (Mathf.Abs(p.x) < 0.65f && p.y < 0.1f && p.y > -0.8f && !(Mathf.Abs(p.x) < 0.2f && p.y < -0.2f)),
             ["food"] = p => Line(p, 0f, -0.9f, 0f, 0.3f, 0.06f) || Oval(p, 0f, 0.7f, 0.14f, 0.24f) || Grain(p, 0.35f) || Grain(p, 0f) || Grain(p, -0.35f),
             ["water"] = p => Oval(p, 0f, -0.25f, 0.56f, 0.56f) || Triangle(p, 0f, 0.95f, -0.5f, 0f, 0.5f, 0f),

@@ -21,7 +21,7 @@ namespace Wars
         {
             get
             {
-                double f = 9 * Math.Log10(Math.Max(1, S.People / 10)) + Invented * 0.7 + S.Firsts * 5 + S.WonderStep * 4 + S.Green * 0.8 + (Knows("Radio") ? 4 : 0) + (Knows("Satellite") ? 4 : 0) + extraFame;
+                double f = 9 * Math.Log10(Math.Max(1, S.People / 10)) + Invented * 0.7 + S.Firsts * 5 + Math.Min(12, Better * 0.6) + S.Green * 0.8 + (Knows("Radio") ? 4 : 0) + (Knows("Satellite") ? 4 : 0) + extraFame;
                 return Mathf.Clamp((float)f, 0f, 100f);
             }
         }
