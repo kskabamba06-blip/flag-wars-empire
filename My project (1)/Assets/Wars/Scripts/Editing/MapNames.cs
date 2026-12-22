@@ -17,6 +17,7 @@ namespace Wars
 
         // Size is the height of a capital letter, in degrees.
         private struct Spot { public Vector2 Middle; public float Angle, Size; public string Name; }
+        private readonly Dictionary<string, float> wides = new Dictionary<string, float>(); // how wide the letters are
 
         private EditableMap map;
         private Font font, latin;
@@ -249,6 +250,35 @@ namespace Wars
             return width;
         }
 
+        // ---------- What the names cover ----------
+
+        /// <summary>The slanted boxes of all names that can be read now, in the units of Ui: other labels keep away from them. Four corners after each other.</summary>
+        public void Covered(List<Vector2> boxes)
+        {
+            boxes.Clear();
+            if (drawing == null || !drawing.enabled || !Map3D.On) return;
+            float pixels = Screen.height / (2f * Map3D.Size);
+            foreach (var pair in spots)
+            {
+                if (quiet.Contains(pair.Key)) continue;
+                foreach (var p in pair.Value)
+                {
+                    float tall = p.Size * pixels; // the same as in WarsMapText.shader
+                    if (tall < 7f || 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.05f, 0.11f, tall / Screen.height)) < 0.18f || !wides.TryGetValue(p.Name, out float wide)) continue;
+                    float w = wide / Capital * p.Size * 0.5f + p.Size * 0.1f, h = p.Size * 0.62f, c = Mathf.Cos(p.Angle * Mathf.Deg2Rad), s = Mathf.Sin(p.Angle * Mathf.Deg2Rad);
+                    int from = boxes.Count;
+                    bool good = true;
+                    for (int k = 0; k < 4 && good; k++)
+                    {
+                        float x = k == 0 || k == 3 ? -w : w, y = k < 2 ? -h : h;
+                        good = Map3D.Pixel(new Vector3(p.Middle.x + x * c - y * s, p.Middle.y + x * s + y * c, -Map3D.HeightAt(p.Middle) * Map3D.Lift), out Vector2 at);
+                        boxes.Add(new Vector2(at.x / Ui.Scale, (Screen.height - at.y) / Ui.Scale));
+                    }
+                    if (!good) boxes.RemoveRange(from, boxes.Count - from);
+                }
+            }
+        }
+
         // ---------- Drawing the letters ----------
 
         private void Write()
@@ -263,6 +293,7 @@ namespace Wars
             var looks = new List<Vector2>(); // x = letter height in degrees, y = 0 for the black edge or 1 for white
             var triangles = new List<int>();
             var alive = new HashSet<MapNation>(map.Nations);
+            wides.Clear();
             foreach (var pair in spots)
             {
                 if (!alive.Contains(pair.Key) || quiet.Contains(pair.Key)) continue;
@@ -270,6 +301,7 @@ namespace Wars
                 {
                     if (spot.Size <= 0f) continue;
                     float wide = WidthOf(spot.Name);
+                    wides[spot.Name] = wide;
                     for (int i = 0; i < 12; i++)
                     {
                         float a = i / 12f * Mathf.PI * 2f;

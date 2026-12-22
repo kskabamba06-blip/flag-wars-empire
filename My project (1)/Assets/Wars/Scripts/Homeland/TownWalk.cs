@@ -104,6 +104,51 @@ namespace Wars
             return z * Wide + x;
         }
 
+        private int[] part, line;
+        private readonly List<int> sizes = new List<int>();
+
+        /// <summary>
+        /// The nearest place where the player can stand and also walk away. A place half inside a wall, or a yard that is closed on all sides, does not count.
+        /// free tells if the feet fit there.
+        /// </summary>
+        public Vector2 Stand(Vector2 p, System.Func<Vector2, bool> free)
+        {
+            part ??= new int[Wide * Deep]; // which piece of open ground every square belongs to
+            line ??= new int[Wide * Deep];
+            System.Array.Clear(part, 0, part.Length);
+            sizes.Clear();
+            sizes.Add(0);
+            int most = 0;
+            for (int s = 0; s < part.Length; s++)
+            {
+                if (part[s] != 0 || !free(Middle(s))) continue;
+                int n = sizes.Count, at = 0, end = 0;
+                void Go(int x, int z)
+                {
+                    if (x < 0 || z < 0 || x >= Wide || z >= Deep) return;
+                    int i = z * Wide + x;
+                    if (part[i] != 0 || !free(Middle(i))) return;
+                    part[i] = n;
+                    line[end++] = i;
+                }
+                Go(s % Wide, s / Wide);
+                while (at < end) { int i = line[at++], x = i % Wide, z = i / Wide; Go(x - 1, z); Go(x + 1, z); Go(x, z - 1); Go(x, z + 1); }
+                sizes.Add(end);
+                most = Mathf.Max(most, end);
+            }
+            bool Good(int i) => part[i] != 0 && sizes[part[i]] * 4 >= most;
+            if (free(p) && Good(Z(p.y) * Wide + X(p.x))) return p;
+            int found = -1;
+            float close = 1e9f;
+            for (int i = 0; i < part.Length; i++)
+            {
+                if (!Good(i)) continue;
+                float d = (Middle(i) - p).sqrMagnitude;
+                if (d < close) { close = d; found = i; }
+            }
+            return found < 0 ? p : Middle(found);
+        }
+
         private void Push(int cell, float key)
         {
             if (count >= heap.Length) return;

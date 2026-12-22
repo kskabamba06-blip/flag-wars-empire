@@ -81,6 +81,7 @@ namespace Wars
             view.Names.Quiet(new MapNation[0]);
             mapCamera.Use(IsPointerOverUi, view, leftDrag: true);
             Rewind();
+            mapCamera.North();
             LookAtStage();
             playing = true;
         }
@@ -411,6 +412,7 @@ namespace Wars
 
         private void OnGUI()
         {
+            useGUILayout = false; // every place is worked out by hand, so half of the events are not needed
             if (!IsOpen) return;
             Ui.Begin();
             Rect f = Frame();

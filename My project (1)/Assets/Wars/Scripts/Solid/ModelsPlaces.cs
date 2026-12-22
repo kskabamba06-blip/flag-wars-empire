@@ -417,8 +417,6 @@ namespace Wars
                 for (int i = 0; i < 5; i++) foreach (float z in new[] { -3.4f, -2.2f }) s.Use(Wood).Box(-4.8f + i * 2.4f, 0f, z, 0.15f, 5.6f, 0.15f);
                 for (int k = 1; k < 4; k++) { s.Use(C("C89A66"), Mat.Planks).Box(0f, k * 1.75f, -2.8f, 10f, 0.12f, 1.3f, true, true); s.Use(Wood).Beam(V(-4.8f, k * 1.75f - 1.7f, -3.45f), V(-2.4f, k * 1.75f, -3.45f), 0.1f).Beam(V(2.4f, k * 1.75f, -3.45f), V(4.8f, k * 1.75f - 1.7f, -3.45f), 0.1f); }
                 Mast(s, 5.6f, 0f, 4.8f, 1f, 15f, 9, Yellow, 0.14f);
-                s.Use(Yellow, Mat.Metal).Beam(V(8.4f, 15.3f, 4.8f), V(-5.6f, 15.3f, 4.8f), 0.3f).Beam(V(5.6f, 17f, 4.8f), V(-4f, 15.4f, 4.8f), 0.08f).Beam(V(5.6f, 17f, 4.8f), V(8.2f, 15.4f, 4.8f), 0.08f).Box(5.6f, 15f, 4.8f, 0.8f, 2f, 0.8f);
-                s.Use(C("7F8890")).Box(8f, 14.2f, 4.8f, 1.2f, 1.2f, 1.2f, true, true).Use(C("33383D")).Beam(V(-3.4f, 15.2f, 4.8f), V(-3.4f, 8.2f, 4.8f), 0.06f).Use(C("B0694A"), Mat.Brick).Box(-3.4f, 7.2f, 4.8f, 1.4f, 1f, 1f, true, true);
                 s.Use(C("D9B27C")).Blob(4.6f, 0.1f, -4.4f, 1.6f, 1.1f, 1.2f, 0.12f, seed, -0.3f);
                 Crate(s, -5.4f, 0.1f, -4.8f, 1.1f, Wood);
             };

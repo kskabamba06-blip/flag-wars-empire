@@ -73,6 +73,11 @@ Shader "Wars/Ground"
                 if (_Kind.y > 0.5 && _Kind.y < 1.5) c = lerp(c, half3(0.88, 0.92, 0.97), saturate((i.ws.y - 74 - 26 * mid - 14 * big) * 0.09) * saturate(n.y * 2.4 - 0.75)); // snow on the mountain tops
                 half trodden = saturate(i.color.r * 1.5 - 0.35 + (mid - 0.5) * 0.7);
                 c = lerp(c, lerp(c, _Second.rgb * 0.82, 0.75) * (0.9 + 0.2 * small), trodden);
+                if (_Kind.y < 1.5 && _W3Wet.y > 0.01 && _W3Wet.z < 0.5) // snow in the winter
+                {
+                    c = lerp(c, half3(0.9, 0.94, 0.98) * (0.9 + 0.12 * small), saturate((mid * 0.7 + big * 0.6 + small * 0.15 - 1.5 + _W3Wet.y * 1.45) * 3.5) * (1 - trodden * 0.7) * saturate(n.y * 3 - 1.4));
+                    soft = lerp(soft, 0.4, _W3Wet.y);
+                }
                 c = lerp(c, c * 0.6, i.color.b); // wet
 
                 half shadow;

@@ -125,6 +125,7 @@ namespace Wars
         private void Build(bool first)
         {
             firstBuild = first;
+            standAgain = true;
             level = Plan.Levels[0];
             town = level >= Homeland.TownLevel;
             city = level >= Homeland.CityLevel;
@@ -137,6 +138,8 @@ namespace Wars
             doors.Clear();
             lampsAt.Clear();
             spins.Clear();
+            cranes.Clear();
+            sites.Clear();
             still.Clear();
             woods.Clear();
             walk.Clear();
@@ -144,6 +147,7 @@ namespace Wars
 
             MakeStreets(town ? city ? 2 : 1 : 0);
             Square();
+            Stalls();
             Houses();
             for (int i = 1; i < Homeland.Places; i++) PutPlace(i);
             if (Plan.Mine) { Put("mine", "mine/" + (kind + 1), MineSpot.x, MineSpot.y, VillageView.MinePlace, "Mine"); Stand("minecart", MineSpot.x - 0.6f, MineSpot.y - 12.5f); Stand("heap/3", MineSpot.x + 9f, MineSpot.y - 11.5f, 20f, 1.3f); Stand("heap/2", MineSpot.x - 9f, MineSpot.y - 11f, 70f, 1.2f); }
@@ -284,7 +288,11 @@ namespace Wars
                 if (kind == 1 || Plan.Green > 0 || city) for (int i = 0; i < 4; i++) foreach (float x in new[] { -5.4f, 5.4f }) { Stand(tree + (i + (x > 0f ? 3 : 0)) % 6, x, 16f + i * 4.8f, i * 70f, 0.78f); walk.Fill(x - 1f, x + 1f, 15f + i * 4.8f, 17f + i * 4.8f, 0); }
                 foreach (float x in new[] { -3.3f, 3.3f }) for (int i = 0; i < 3; i++) Stand("bench", x, 18.4f + i * 4.8f, x < 0f ? -90f : 90f, 1.2f);
             }
-            else walk.Fill(-7f, 7f, -16f, -2f, TownWalk.Path);
+            else
+            {
+                walk.Fill(-7f, 7f, -16f, -2f, TownWalk.Path);
+                walk.Fill(KidsVillage.x - 6f, KidsVillage.x + 6f, KidsVillage.y - 5f, KidsVillage.y + 5f, TownWalk.Path);
+            }
             Put("pole", "pole", 0f, -4.6f, -1, null, 0f, 1f, null, town ? 0.16f : 0f);
             if (city) { Put("fountain", "fountain", 0f, -11.4f, -1, null, 0f, 1f, null, 0.16f); Put("statue", "statue", 0f, 23f, -1, null, 0f, 1.1f, null, 0.1f); }
             else
@@ -318,7 +326,8 @@ namespace Wars
                     turned = Mathf.Clamp(Mathf.Atan2(x, z + 11.4f) * Mathf.Rad2Deg, -42f, 42f);
                 }
                 var t = site ? Put("houses site", "work", x, z, 0, null, 0f, town ? 0.95f : 0.8f) : Put("house" + i, look + "/1/" + i * 5 % 12, x, z, 0, null, turned);
-                if (!site) doors.Add(new Vector2(t.Box.center.x, t.Box.min.z - 1f));
+                if (site) Site(x, z, town ? 0.95f : 0.8f);
+                else doors.Add(new Vector2(t.Box.center.x, t.Box.min.z - 1f));
             }
         }
 
@@ -330,12 +339,14 @@ namespace Wars
             bool site = Plan.Building == i, farm = i == (int)Place.Farm;
             Vector2 at = Spots[i];
             string id = "place" + i, name = Homeland.PlaceNames[i], of = "/" + look;
+            if (site && l > 0 && !farm) { Plan.Building = -1; PutPlace(i); Plan.Building = i; Scaffold(i == (int)Place.Airfield ? "hangar0" : id); return; }
             if (site && !farm)
             {
                 bool big = i == (int)Place.TankFactory;
                 if (i == (int)Place.Airfield) at = new Vector2(116f, 70f);
                 if (i == (int)Place.Port) at.x -= 1f;
                 Put(id, "work", at.x, at.y, i, name, 0f, big ? 1.2f : 1f);
+                Site(at.x, at.y, big ? 1.2f : 1f);
                 return;
             }
             if (l == 0 && !farm && i != (int)Place.Well) return;
@@ -396,7 +407,12 @@ namespace Wars
                 }
             int fields = Mathf.Min(Fields.Length, l / 2);
             for (int k = 0; k < fields; k++) { Put("field" + k, "field/" + (int)Fields[k].z, Fields[k].x, Fields[k].y, F, null, 0f, 1f, null, 0f, false); walk.Fill(Fields[k].x - 12f, Fields[k].x + 12f, Fields[k].y - 8f, Fields[k].y + 8f, TownWalk.Field); }
-            if (site) Put("farm site", "work", fields < Fields.Length ? Fields[fields].x : -205f, fields < Fields.Length ? Fields[fields].y : 53f, F, null, 0f, 0.9f);
+            if (site)
+            {
+                float fx = fields < Fields.Length ? Fields[fields].x : -205f, fz = fields < Fields.Length ? Fields[fields].y : 53f;
+                Put("farm site", "work", fx, fz, F, null, 0f, 0.9f);
+                Site(fx, fz, 0.9f);
+            }
             if (Plan.Greenhouse)
             {
                 if (l < 7) Put("greenhouse", "greenhouse", -148f, -7f, F, null, 90f);

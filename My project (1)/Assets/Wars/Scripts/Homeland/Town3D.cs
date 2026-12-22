@@ -11,6 +11,8 @@ namespace Wars
         public int[] Levels = new int[Homeland.Places];
         public int Building = -1, Green, Gun = 1, Armour = 1, TankSize = 1, TankColour;
         public double People = 10, Soldiers;
+        /// <summary>From 0 (January) to 1 (December).</summary>
+        public float Season = 0.5f;
         public bool Mine, Deep, Strife, Tank, Greenhouse, Truck, Drone, Plane, Lamp;
         public readonly List<string> Names = new List<string>();
         public readonly List<int> Jobs = new List<int>();
@@ -147,10 +149,12 @@ namespace Wars
             if (built != Plan.Look) { bool first = built == 0; built = Plan.Look; Build(first); }
             MoveCamera(dt);
             dark = Dark(time);
-            float day = Mathf.Repeat(time / 70f + 0.25f, 1f) * 2f; // 0 to 1: the sun is up
+            float day = Mathf.Repeat(time / DayLong + 0.25f, 1f) * 2f; // 0 to 1: the sun is up
+            MakeSky(time, dt);
             look = Stage3D.Day(day < 1f ? day : day < 1.5f ? 1f : 0f, dark, kind);
-            Stage.Use(look, time, kind == 2 ? 1f : 0f);
-            Stage3D.Prepare(far * 2f + 60f);
+            look = Cloudy(look);
+            Stage.Use(look, time, Mathf.Max(0f, cover));
+            Stage3D.Prepare(Walking ? 95f : far * 2f + 60f);
             crowd.Clear();
             puffs.Begin(Stage.Cam);
             Live(time, dt);
@@ -161,7 +165,7 @@ namespace Wars
         }
 
         /// <summary>From 0 (day) to 1 (night).</summary>
-        private static float Dark(float time) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Cos(time / 70f * Mathf.PI * 2f) * -1.6f - 0.5f));
+        private static float Dark(float time) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Cos(time / DayLong * Mathf.PI * 2f) * -1.6f - 0.5f));
 
         /// <summary>A colour in the light of this moment, for smoke and dust.</summary>
         private Color Lit(Color c, float alpha)
@@ -221,6 +225,14 @@ namespace Wars
             if (at.y < least) at.y = least;
             cam.transform.position = at;
             cam.nearClipPlane = Mathf.Max(0.5f, far * 0.2f);
+            if (mix < 1f && !Walking) // up from the street
+            {
+                mix = Mathf.Min(1f, mix + Mathf.Min(0.05f, Time.unscaledDeltaTime) / 1.1f);
+                float m = mix * mix * (3f - 2f * mix);
+                cam.transform.position = Vector3.Lerp(mixFrom, at, m);
+                cam.transform.rotation = Quaternion.Slerp(mixTurn, cam.transform.rotation, m);
+                cam.nearClipPlane = 0.5f;
+            }
             cam.farClipPlane = 2600f;
         }
 
@@ -236,6 +248,7 @@ namespace Wars
 
         private void MoveCamera(float dt)
         {
+            if (Walking) { if (Application.isPlaying) Feet(dt); PlaceEye(dt); return; }
             if (!started) { started = true; far = farGoal = HomeFar; spot = spotGoal = LandSpot(landNow); }
             if (Application.isPlaying) Hands(dt);
             float quick = 1f - Mathf.Exp(-(flying ? 4.5f : 14f) * dt);
@@ -295,14 +308,29 @@ namespace Wars
         public void DrawNames()
         {
             if (Event.current.type != EventType.Repaint || !Stage.On) return;
+            UiBatch.Begin();
+            try { DrawAllNames(); }
+            finally { UiBatch.End(); }
+            DrawTalk();
+        }
+
+        private void DrawAllNames()
+        {
             foreach (var t in things.Values)
             {
                 if (t.Name == null || t.R == null) continue;
                 var b = t.Box;
+                if (Walking)
+                {
+                    float away = new Vector2(Mathf.Clamp(me.x, b.min.x, b.max.x) - me.x, Mathf.Clamp(me.y, b.min.z, b.max.z) - me.y).magnitude;
+                    if (away > 55f || !OnScreen(new Vector3(b.center.x, Mathf.Min(b.max.y + 0.8f, 7f), b.min.z - 0.5f), out Vector2 q)) continue;
+                    Ui.MapText(new Rect(q.x - 130f, q.y - 12f, 260f, 24f), t.Name, 17, Mathf.Clamp01((55f - away) / 15f), null);
+                    continue;
+                }
                 if (!OnScreen(t.Above ? new Vector3(b.center.x, b.max.y + 0.6f, b.center.z) : new Vector3(b.center.x, 0.2f, b.min.z - 1.2f), out Vector2 p)) continue;
                 Ui.MapText(new Rect(p.x - 110f, t.Above ? p.y - 20f : p.y - 4f, 220f, 20f), t.Name, t == hover ? 16 : 14, 1f, t == hover ? new Color(1f, 0.86f, 0.4f) : (Color?)null);
             }
-            foreach (var n in named) if (OnScreen(n.at, out Vector2 p)) Ui.MapText(new Rect(p.x - 110f, p.y - 20f, 220f, 20f), n.name, 13, 0.9f, new Color(1f, 0.95f, 0.75f));
+            foreach (var n in named) if ((!Walking || new Vector2(n.at.x - me.x, n.at.z - me.y).sqrMagnitude < 1600f) && OnScreen(n.at, out Vector2 p)) Ui.MapText(new Rect(p.x - 110f, p.y - 20f, 220f, 20f), n.name, 13, 0.9f, new Color(1f, 0.95f, 0.75f));
         }
 
         private Thing hover;
@@ -318,7 +346,7 @@ namespace Wars
         }
 
         /// <summary>The building under the mouse gets a ring of light.</summary>
-        public void Point(Vector2 gui, bool free) => hover = free && !GameInput.ByTouch ? Pick(gui) : null;
+        public void Point(Vector2 gui, bool free) => hover = free && !Walking && !GameInput.ByTouch ? Pick(gui) : null;
 
         /// <summary>What stands at this spot of the screen: a place of Homeland, the mine, or -1.</summary>
         public int At(Vector2 gui) => Pick(gui)?.Place ?? -1;

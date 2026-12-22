@@ -57,6 +57,7 @@ namespace Wars
 
         private void OnGUI()
         {
+            useGUILayout = false; // every place is worked out by hand, so half of the events are not needed
             if (editor == null) return;
             Ui.Begin();
             if (cam == null) cam = Camera.main;
@@ -71,7 +72,7 @@ namespace Wars
             else
             {
                 editor.View.Names.Visible = labels.ShowNames;
-                if (repaint) labels.Draw(cam);
+                if (repaint && !War.InBattle) labels.Draw(cam);
                 if (War.Active) War.Draw(cam);
                 else
                 {
@@ -95,7 +96,7 @@ namespace Wars
                     War.Draw(cam);
                 }
                 Ui.Begin();
-                DrawMessage();
+                if (!War.InBattle) DrawMessage();
             }
 
             if (repaint)
@@ -265,7 +266,7 @@ namespace Wars
 
         private void DrawSettings()
         {
-            var whole = BigWindow("Settings", 1060f, 80f + 6 * 66f + 24f);
+            var whole = BigWindow("Settings", 1060f, 80f + 6 * 66f + 96f);
             var r = new Rect(whole.x, whole.y, 530f, whole.height);
             float y = r.y + 80f;
             var view = editor.View;
@@ -283,6 +284,12 @@ namespace Wars
             Switch(r, ref y, "city", "Big cities", ref labels.ShowCities);
             Switch(r, ref y, "snow", "Winter", ref Winter);
             Switch(r, ref y, "moon", "Night with city lights", ref EarthBackdrop.Night);
+            bool clouds = EarthBackdrop.Clouds;
+            Switch(r, ref y, "cloud", "Clouds", ref clouds);
+            EarthBackdrop.Clouds = clouds;
+            Ui.Icon(new Rect(whole.x + 36f, whole.yMax - 76f, 28f, 28f), "photo", Ui.Ink);
+            Ui.Label(new Rect(whole.x + 82f, whole.yMax - 76f, 380f, 28f), "Graphics", Ui.Text);
+            Quality.Draw(new Rect(whole.xMax - 524f, whole.yMax - 84f, 500f, 48f));
             if (flagMap == view.FlagMap && provinces == view.ShowProvinces) return;
             view.FlagMap = flagMap;
             view.ShowProvinces = provinces;

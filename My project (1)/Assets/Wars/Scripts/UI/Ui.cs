@@ -264,9 +264,21 @@ namespace Wars
 
         // ---------- On the map ----------
 
+        private static Font latin;
+
         /// <summary>Text with a dark edge, readable on any land or sea.</summary>
         public static void MapText(Rect r, string text, int size, float alpha = 1f, Color? color = null)
         {
+            if (UiBatch.On)
+            {
+                text = Lang.T(text);
+                bool arabic = Lang.IsArabic(text);
+                Color full = color ?? Color.white;
+                full.a = alpha * GUI.color.a;
+                if (latin == null) latin = MapName.font != null ? MapName.font : GUI.skin.font != null ? GUI.skin.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                UiBatch.Add(r, arabic ? Lang.Shape(text) : text, size, full, arabic ? Lang.ArabicFont(true) : latin, arabic ? FontStyle.Normal : FontStyle.Bold, size >= 20 ? 1.8f : 1.2f);
+                return;
+            }
             MapName.fontSize = size;
             MapName.normal.textColor = MapName.hover.textColor = new Color(0.02f, 0.04f, 0.08f, 0.8f * alpha);
             float d = size >= 20 ? 1.8f : 1.2f;

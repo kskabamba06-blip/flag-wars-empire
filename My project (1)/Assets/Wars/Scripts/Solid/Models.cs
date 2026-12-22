@@ -54,6 +54,8 @@ namespace Wars
             AddNature();
             AddMovers();
             AddSmall();
+            AddBattle();
+            AddTown();
         }
 
         // ---------- Parts that many buildings share ----------

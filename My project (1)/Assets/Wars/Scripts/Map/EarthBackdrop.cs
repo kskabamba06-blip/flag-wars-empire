@@ -22,6 +22,7 @@ namespace Wars
         private static readonly int SnowId = Shader.PropertyToID("_WarsSnow");
         private static readonly int NightId = Shader.PropertyToID("_WarsNight");
         private static readonly int LightsId = Shader.PropertyToID("_WarsLights");
+        private static readonly int SkyId = Shader.PropertyToID("_WarsSky");
 
         /// <summary>Realistic ground and sea, or plain flat colours.</summary>
         public static bool Real = true;
@@ -36,7 +37,11 @@ namespace Wars
         private Camera cam;
         private Texture2D photo, info, lakes, plain;
         private RenderTexture painted;
-        private MeshRenderer sea, coast, space;
+        private MeshRenderer sea, coast, space, clouds, shade, haze;
+        private Texture2D soft;
+        /// <summary>Clouds over the flat map.</summary>
+        public static bool Clouds { get => clouded ??= PlayerPrefs.GetInt("Clouds", 1) == 1; set { if (value == Clouds) return; clouded = value; PlayerPrefs.SetInt("Clouds", value ? 1 : 0); PlayerPrefs.Save(); } }
+        private static bool? clouded;
 
         public void Build(List<List<Vector2[]>> countryRings)
         {
@@ -57,6 +62,17 @@ namespace Wars
             coast = MakeRenderer("Shallow water", new Mesh(), "Wars/Coast", -19);
             MapEditorView.FillLines(coast.GetComponent<MeshFilter>().sharedMesh, Coasts(countryRings));
             space = MakeRenderer("Space", MakeSquare(600f), "Wars/Space", -21);
+            soft = MakeSoft();
+            Shader.SetGlobalTexture("_WarsSoft", soft);
+            shade = MakeRenderer("Shadows of the clouds", sea.GetComponent<MeshFilter>().sharedMesh, "Wars/Cloud", 3);
+            shade.sharedMaterial.SetFloat("_Part", 0f);
+            shade.sharedMaterial.SetFloat("_Test", (float)CompareFunction.Always);
+            clouds = MakeRenderer("Clouds", MakeSquare(1f), "Wars/Cloud", 4);
+            clouds.sharedMaterial.SetFloat("_Part", 1f);
+            haze = MakeRenderer("Haze", MakeSquare(1f), "Wars/Cloud", 4);
+            haze.sharedMaterial.SetFloat("_Part", 2f);
+            haze.sharedMaterial.SetFloat("_Test", (float)CompareFunction.Always);
+            haze.sharedMaterial.renderQueue = 3001;
             LateUpdate();
         }
 
@@ -86,6 +102,17 @@ namespace Wars
             bool globe = Shader.GetGlobalFloat(GlobeId) > 0.5f;
             space.enabled = globe;
             coast.enabled = Real && photo == null; // a photo shows the shallow water itself
+            bool sky = Real && !globe && Map3D.On && cam != null && cam.cullingMask != 0;
+            clouds.enabled = shade.enabled = sky && Clouds && Stage3D.Slow < 2 && Map3D.Size > 3.2f && Map3D.Size < 75f;
+            haze.enabled = sky;
+            if (sky)
+            {
+                float high = Map3D.Lift * 0.85f + Map3D.Size * 0.05f;
+                Shader.SetGlobalVector(SkyId, new Vector4(high, Mathf.InverseLerp(3.2f, 13f, Map3D.Size) * Mathf.InverseLerp(75f, 50f, Map3D.Size) * (MapStage.AtWar ? 0.55f : 1f), Map3D.Yaw * Mathf.Deg2Rad, info != null ? Mathf.Max(0f, Mathf.Log(info.width / 256f, 2f)) : 0f));
+                Rect seen = Map3D.Seen(cam);
+                clouds.transform.SetPositionAndRotation(new Vector3(seen.center.x, seen.center.y, -high), Quaternion.identity);
+                clouds.transform.localScale = new Vector3(seen.width * 0.6f, seen.height * 0.6f, 1f);
+            }
             if (cam == null) return;
             cam.backgroundColor = Real ? new Color(0.02f, 0.08f, 0.16f) : MapCamera.SeaColor;
             float perDegree = Screen.height / (2f * cam.orthographicSize) * (globe ? MapEditorView.GlobeRadius * Mathf.Deg2Rad : 1f);
@@ -97,6 +124,43 @@ namespace Wars
 
         /// <summary>How many city lights shone at night in this year.</summary>
         public static float LightsIn(int year) => year < 1880 ? 0f : year < 1945 ? Mathf.Lerp(0.05f, 0.4f, (year - 1880) / 65f) : Mathf.Lerp(0.4f, 1f, (year - 1945) / 65f);
+
+        // Soft hills that repeat without a seam: red = height, green and blue = slope, alpha = finer hills. The smaller copies of the picture take away all grain from far away.
+        private static Texture2D MakeSoft()
+        {
+            const int n = 256;
+            float Dot(int x, int y, int cells, int seed) { unchecked { uint h = (uint)((x % cells + cells) % cells) * 374761393u + (uint)((y % cells + cells) % cells) * 668265263u + (uint)seed * 2246822519u; h = (h ^ (h >> 13)) * 1274126177u; return ((h ^ (h >> 16)) & 0xffffff) / 16777216f; } }
+            float Hills(float u, float v, int cells, int seed)
+            {
+                float x = u * cells, y = v * cells;
+                int i = Mathf.FloorToInt(x), k = Mathf.FloorToInt(y);
+                float a = x - i, b = y - k;
+                a = a * a * a * (a * (a * 6f - 15f) + 10f);
+                b = b * b * b * (b * (b * 6f - 15f) + 10f);
+                return Mathf.Lerp(Mathf.Lerp(Dot(i, k, cells, seed), Dot(i + 1, k, cells, seed), a), Mathf.Lerp(Dot(i, k + 1, cells, seed), Dot(i + 1, k + 1, cells, seed), a), b);
+            }
+            var big = new float[n * n];
+            var pixels = new Color[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float u = x / (float)n, v = y / (float)n;
+                    big[y * n + x] = Hills(u, v, 6, 1) * 0.5f + Hills(u, v, 12, 2) * 0.27f + Hills(u, v, 24, 3) * 0.15f + Hills(u, v, 48, 4) * 0.08f;
+                    pixels[y * n + x].a = Hills(u, v, 24, 5) * 0.5f + Hills(u, v, 48, 6) * 0.3f + Hills(u, v, 80, 7) * 0.2f;
+                }
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float h = big[y * n + x];
+                    pixels[y * n + x].r = h;
+                    pixels[y * n + x].g = 0.5f + (big[y * n + (x + 1) % n] - big[y * n + (x + n - 1) % n]) * 4f;
+                    pixels[y * n + x].b = 0.5f + (big[(y + 1) % n * n + x] - big[(y + n - 1) % n * n + x]) * 4f;
+                }
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, true, true) { name = "Soft hills", hideFlags = HideFlags.DontSave, wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
+            t.SetPixels(pixels);
+            t.Apply(true, true);
+            return t;
+        }
 
         private void Paint()
         {
@@ -176,13 +240,14 @@ namespace Wars
 
         private void OnDestroy()
         {
-            foreach (var r in new[] { sea, coast, space })
+            foreach (var r in new[] { sea, coast, space, clouds, shade, haze })
             {
                 if (r == null) continue;
-                Destroy(r.GetComponent<MeshFilter>().sharedMesh);
+                if (r != shade) Destroy(r.GetComponent<MeshFilter>().sharedMesh); // it has the mesh of the sea
                 Destroy(r.sharedMaterial);
             }
             if (plain != null) Destroy(plain);
+            if (soft != null) Destroy(soft);
             if (painted != null)
             {
                 painted.Release();

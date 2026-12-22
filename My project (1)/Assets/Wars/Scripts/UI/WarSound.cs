@@ -80,8 +80,22 @@ namespace Wars
             if (me != null) me.Listen(war, labels, cam);
         }
 
+        /// <summary>One sound of a battle that is being led. The name gets a number when there are more of them: "gun" 4 is gun1 to gun4.</summary>
+        public static void InBattle(string name, int many, float loud, float pan)
+        {
+            if (me != null) me.Play(many > 0 ? name + Random.Range(1, many + 1) : name, loud, Mathf.Clamp(pan, -0.8f, 0.8f), Random.Range(0.88f, 1.12f));
+        }
+
         /// <summary>Is this place on the screen, counted from the bottom left, on the sound buttons?</summary>
-        public static bool Covers(Vector2 screen) => me != null && Place().Contains(new Vector2(screen.x / Ui.Scale, (Screen.height - screen.y) / Ui.Scale));
+        public static bool Covers(Vector2 screen) => me != null && (Place().Contains(At(screen)) || MapCamera.Turned && !HideCompass && Compass().Contains(At(screen)));
+
+        private static Vector2 At(Vector2 screen) => new Vector2(screen.x / Ui.Scale, (Screen.height - screen.y) / Ui.Scale);
+
+        // Above the sound buttons, only while the map is turned: it puts north up again.
+        private static Rect Compass() { var r = Place(); return new Rect(r.x, r.y - 62f, 56f, 56f); }
+
+        /// <summary>True while a town or a battle covers the map.</summary>
+        public static bool HideCompass => Camera.main == null || Camera.main.cullingMask == 0;
 
         // ---------- The war ----------
 
@@ -179,9 +193,21 @@ namespace Wars
 
         private void OnGUI()
         {
+            useGUILayout = false; // every place is worked out by hand, so half of the events are not needed
             GUI.depth = -10; // on top of every window, so you can always turn it off
             Ui.Begin();
             var r = Place();
+            if (MapCamera.Turned && !HideCompass)
+            {
+                var c = Compass();
+                GUI.Box(c, GUIContent.none, Ui.Panel);
+                if (GUI.Button(c, GUIContent.none, GUIStyle.none)) { MapCamera.TurnBack(); Click(); }
+                var keep = GUI.matrix;
+                GUI.matrix = keep * Matrix4x4.TRS(c.center, Quaternion.Euler(0f, 0f, Map3D.Yaw), Vector3.one) * Matrix4x4.Translate(-c.center);
+                Ui.Icon(new Rect(c.center.x - 20f, c.center.y - 20f, 40f, 40f), "south", Ui.Soft);
+                Ui.Icon(new Rect(c.center.x - 20f, c.center.y - 20f, 40f, 40f), "north", new Color(0.86f, 0.16f, 0.18f));
+                GUI.matrix = keep;
+            }
             GUI.Box(r, GUIContent.none, Ui.Panel);
             if (Toggle(new Rect(r.x + 7f, r.y + 5f, 46f, 44f), "sound", sounds))
             {

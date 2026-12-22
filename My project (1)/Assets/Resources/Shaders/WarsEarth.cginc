@@ -81,6 +81,7 @@ float3 WarsLand(float3 tint, float2 lonLat, float strength)
     if (_WarsReal < 0.5) return tint;
     float3 earth = WarsEarthAt(lonLat).rgb;
     earth = lerp(earth, pow(earth, 0.75) * 1.25, _WarsPhoto) * WarsGrain(lonLat); // the photo's forests are very dark
+    earth *= float3(1.07, 1.01, 0.92); // warm sunlight
     float light = dot(earth, float3(0.3, 0.59, 0.11));
     return lerp(earth, tint * (0.3 + 1.5 * light), strength);
 }

@@ -21,6 +21,7 @@ namespace Wars
         private readonly Dictionary<MapNation, Rect> mainAreas = new Dictionary<MapNation, Rect>();
         private readonly List<MapNation> bySize = new List<MapNation>();
         private readonly List<Rect> taken = new List<Rect>();
+        private readonly List<Vector2> names = new List<Vector2>(); // the slanted boxes of the big country names
         private readonly Dictionary<Texture2D, Texture2D> balls = new Dictionary<Texture2D, Texture2D>();
         private int builtShape = -1, citiesOf = int.MinValue;
         private List<City> cities;
@@ -43,8 +44,16 @@ namespace Wars
         /// <summary>Call from OnGUI, only for the Repaint event.</summary>
         public void Draw(Camera cam)
         {
+            UiBatch.Begin(); // hundreds of small names, drawn at once
+            try { DrawAll(cam); }
+            finally { UiBatch.End(); }
+        }
+
+        private void DrawAll(Camera cam)
+        {
             FindSpots();
             taken.Clear();
+            if (ShowNames) editor.View.Names.Covered(names); else names.Clear();
             float pixels = Screen.height / (2f * cam.orthographicSize) / Ui.Scale; // per degree
             if (editor.View.Globe) pixels *= MapEditorView.GlobeRadius * Mathf.Deg2Rad;
 
@@ -78,9 +87,27 @@ namespace Wars
                 bool solid = MapStage.On && pixels > from * 1.15f; // from closer by it is a little 3D city
                 float big = solid ? (c.Size == 3 ? 46f : c.Size == 2 ? 35f : 26f) * Mathf.Lerp(0.62f, 1f, Mathf.InverseLerp(from, from * 2.6f, pixels)) * Mathf.Lerp(1f, 1.9f, Mathf.InverseLerp(50f, 220f, pixels)) : 0f;
                 var r = new Rect(p.x - wide / 2f, p.y + Mathf.Max(dot * 0.5f, big * 0.3f), wide, letters + 6f);
-                var whole = new Rect(r.x, p.y - Mathf.Max(dot, big * 0.35f), wide, r.yMax - p.y + Mathf.Max(dot, big * 0.35f));
+                float half = Mathf.Max(dot, big * 0.35f);
+                var spot = new Rect(p.x - half, p.y - half, half * 2f, half * 2f);
+                if (OnName(spot)) continue; // a country's name is more important: come closer and it makes room
                 bool named = ShowNames && pixels > 22f;
-                if (!named) whole = new Rect(p.x - dot, p.y - dot, dot * 2f, dot * 2f); // from far away only a dot
+                var whole = spot; // from far away only a dot
+                if (named)
+                {
+                    for (int side = 0; ; side++) // below, above, right or left: where there is room
+                    {
+                        if (side == 1) r = new Rect(p.x - wide / 2f, p.y - half - letters - 8f, wide, letters + 6f);
+                        else if (side == 2) r = new Rect(p.x + half + 2f, p.y - letters / 2f - 3f, wide, letters + 6f);
+                        else if (side == 3) r = new Rect(p.x - half - wide - 2f, p.y - letters / 2f - 3f, wide, letters + 6f);
+                        whole = Rect.MinMaxRect(Mathf.Min(spot.x, r.x), Mathf.Min(spot.y, r.y), Mathf.Max(spot.xMax, r.xMax), Mathf.Max(spot.yMax, r.yMax));
+                        if (!IsTaken(whole) && !OnName(r)) break;
+                        if (side < 3) continue;
+                        named = false;
+                        whole = spot;
+                        break;
+                    }
+                    if (!named && c.Size < 3) continue;
+                }
                 if (IsTaken(whole)) continue;
                 taken.Add(whole);
                 if (solid) MapStage.AddCity(c, citiesOf, big);
@@ -104,7 +131,7 @@ namespace Wars
                 if (!widths.TryGetValue(region.Name, out float long1)) widths[region.Name] = long1 = Ui.Size(Ui.MapName, region.Name).x;
                 var size = new Vector2(long1, 18f);
                 var r = new Rect(p.x - size.x / 2f, p.y - size.y / 2f, size.x, size.y);
-                if (size.x > width * 1.2f || IsTaken(r)) continue;
+                if (size.x > width * 1.2f || IsTaken(r) || OnName(r)) continue;
                 taken.Add(r);
                 Ui.MapText(r, region.Name, 12, 0.75f);
             }
@@ -135,6 +162,32 @@ namespace Wars
             dot.y += n.Regions.Count == 1 ? h / 2f + 8f : 0f; // below the label when there is only one piece of land
             Ui.Fill(new Rect(dot.x - 6f, dot.y - 6f, 12f, 12f), Color.white);
             Ui.Fill(new Rect(dot.x - 4f, dot.y - 4f, 8f, 8f), new Color(0.85f, 0.1f, 0.1f));
+        }
+
+        // Does this box touch one of the slanted names?
+        private bool OnName(Rect r)
+        {
+            for (int i = 0; i + 3 < names.Count; i += 4)
+            {
+                Vector2 a = names[i], b = names[i + 1], c = names[i + 2], d = names[i + 3];
+                if (Mathf.Max(Mathf.Max(a.x, b.x), Mathf.Max(c.x, d.x)) < r.x || Mathf.Min(Mathf.Min(a.x, b.x), Mathf.Min(c.x, d.x)) > r.xMax || Mathf.Max(Mathf.Max(a.y, b.y), Mathf.Max(c.y, d.y)) < r.y || Mathf.Min(Mathf.Min(a.y, b.y), Mathf.Min(c.y, d.y)) > r.yMax) continue;
+                if (!Apart(b - a, a, d, r) && !Apart(d - a, a, b, r)) return true;
+            }
+            return false;
+        }
+
+        // Is there a gap between the name and the box, looking along this edge of the name?
+        private static bool Apart(Vector2 edge, Vector2 one, Vector2 other, Rect r)
+        {
+            var across = new Vector2(-edge.y, edge.x);
+            float p = Vector2.Dot(across, one), q = Vector2.Dot(across, other), low = Mathf.Min(p, q), high = Mathf.Max(p, q), least = float.MaxValue, most = float.MinValue;
+            for (int k = 0; k < 4; k++)
+            {
+                float v = Vector2.Dot(across, new Vector2(k % 2 == 0 ? r.x : r.xMax, k < 2 ? r.y : r.yMax));
+                least = Mathf.Min(least, v);
+                most = Mathf.Max(most, v);
+            }
+            return most < low || least > high;
         }
 
         private bool IsTaken(Rect r)

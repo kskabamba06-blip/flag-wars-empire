@@ -19,15 +19,15 @@ namespace Wars
             if (solid) size *= 0.62f;
             foreach (var u in war.Units)
             {
-                if (!labels.OnScreen(cam, u.At, out Vector2 p, solid ? MapStage.FlagHigh : 0f)) continue;
-                GUI.color = new Color(1f, 1f, 1f, u.Seen);
+                if (!labels.OnScreen(cam, solid ? MapStage.PlaceOf(u) : u.At, out Vector2 p, solid ? MapStage.FlagHigh : 0f)) continue;
                 var flag = FlagLibrary.Get(u.Of.Nation.Flag);
                 var r = new Rect(p.x - size * 0.8f, p.y - size / 2f, size * 1.6f, size);
-                if (solid) { r.x = p.x + 1f; Ui.Fill(new Rect(p.x - 2f, r.y - 2f, 2f, size + 9f), new Color(0.16f, 0.13f, 0.1f, 0.95f)); }
-                Ui.Fill(new Rect(r.x - 2f, r.y - 2f, r.width + 4f, r.height + 4f), Edge(u.Of));
-                if (flag != null) GUI.DrawTexture(r, flag, ScaleMode.StretchToFill);
-                else Ui.Fill(r, u.Of.Nation.Color);
+                Color Faded(Color c) { c.a *= u.Seen; return c; }
+                if (solid) { r.x = p.x + 1f; UiBatch.Box(new Rect(p.x - 2f, r.y - 2f, 2f, size + 9f), Faded(new Color(0.16f, 0.13f, 0.1f, 0.95f))); }
+                UiBatch.Box(new Rect(r.x - 2f, r.y - 2f, r.width + 4f, r.height + 4f), Faded(Edge(u.Of)));
+                UiBatch.Box(r, Faded(flag != null ? Color.white : u.Of.Nation.Color), flag);
             }
+            UiBatch.SendFlags();
             GUI.color = Color.white;
             if (solid) return;
 
@@ -61,6 +61,7 @@ namespace Wars
             {
                 if (!labels.OnScreen(cam, u.At, out Vector2 p)) continue;
                 busy.Add(new Rect(p.x - size * 0.8f - 2f, p.y - size / 2f - 2f, size * 1.6f + 4f, size + 4f));
+                if (MapStage.On && labels.OnScreen(cam, u.At, out Vector2 q, MapStage.FlagHigh)) busy.Add(new Rect(q.x - 3f, q.y - size * 0.31f - 3f, size + 6f, size * 0.62f + 6f)); // its flag
                 if (u.Seen < 0.5f) continue;
                 if (!seen.TryGetValue(u.Of, out var armies)) seen[u.Of] = armies = new List<LiveWar.Unit>();
                 armies.Add(u);
@@ -71,7 +72,7 @@ namespace Wars
             {
                 var f = pair.Key;
                 string text = f.Active.ToString("N0", CultureInfo.InvariantCulture);
-                float wide = text.Length * 10f + 10f;
+                float wide = text.Length * 10f + 48f;
 
                 LiveWar.Unit best = null;
                 int most = -1;
@@ -122,9 +123,20 @@ namespace Wars
                 labels.OnScreen(cam, f.NumberAt.Value, out Vector2 middleOf);
                 var box = new Rect(middleOf.x - wide / 2f, middleOf.y - 13f, wide, 26f);
                 busy.Add(box);
-                Ui.Icon(new Rect(box.x - 25f, box.y - 14f, box.width + 50f, box.height + 28f), "glow", new Color(0f, 0f, 0f, 0.6f));
-                Ui.MapText(box, text, 19, 1f, Color.Lerp(f.Side == 0 ? red : blue, Color.white, 0.55f));
+                Plate(box, f, text, f.Side == 0 ? red : blue);
             }
+        }
+
+        // White on black with the flag and the colour of the side around it, so that it can be read on every ground and over every army.
+        private static void Plate(Rect box, Fighter f, string text, Color team)
+        {
+            Ui.Round(new Rect(box.x - 2f, box.y - 2f, box.width + 4f, box.height + 4f), team);
+            Ui.Round(box, new Color(0.06f, 0.07f, 0.1f, 1f));
+            var flag = FlagLibrary.Get(f.Nation.Flag);
+            var place = new Rect(box.x + 7f, box.y + 6f, 23f, 14f);
+            Ui.Fill(new Rect(place.x - 1f, place.y - 1f, place.width + 2f, place.height + 2f), Edge(f));
+            if (flag != null) GUI.DrawTexture(place, flag, ScaleMode.StretchToFill); else Ui.Fill(place, f.Nation.Color);
+            Ui.MapText(new Rect(box.x + 32f, box.y, box.width - 36f, box.height), text, 18, 1f, Color.white);
         }
 
         private static void DrawShot(MapLabels labels, Camera cam, LiveWar.Shot s, float perDegree, Color team, bool old)

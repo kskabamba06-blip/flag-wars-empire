@@ -418,6 +418,98 @@ namespace Wars
 
         internal void ShowAt(float clock) => Clock = clock;
 
+        // ---------- A battle that the player leads in 3D ----------
+
+        /// <summary>When the next battle can be led. In between the army needs some rest.</summary>
+        public float NextBattle { get; private set; } = 4f;
+        public const float BattleRest = 22f;
+        private static readonly Vector2 Makkah = new Vector2(39.83f, 21.42f), Madinah = new Vector2(39.61f, 24.47f);
+
+        /// <summary>
+        /// Looks for a good place for a battle: on the front of this country, near a city if there is one, and as close as it can to
+        /// the place the player looks at. Null when there is no front on land. Nobody ever fights a battle at the holy cities.
+        /// </summary>
+        public BattlePlan PlanBattle(Fighter me, Vector2 looksAt, int year)
+        {
+            if (!Started || Winner >= 0 || me == null || me.Out) return null;
+            Fighter enemy = null;
+            int best = -1;
+            float most = float.MinValue;
+            for (int i = 0, step = 1 + front.Count / 1500; i < front.Count; i += step)
+            {
+                int cell = front[i];
+                if (!IsFront(cell)) continue;
+                Fighter mine = byNumber[grid.Owner[cell]], other = null;
+                for (int k = 0; k < 4 && other == null; k++)
+                {
+                    var f = byNumber[grid.Owner[LandGrid.Step(cell, Around[k].x, Around[k].y)]];
+                    if (f != null && f.Side != mine.Side) other = f;
+                }
+                if (mine != me) { if (other != me) continue; other = mine; } // my land next to theirs, or theirs next to mine
+                if (other == null) continue;
+                Vector2 at = LandGrid.LonLat(cell);
+                if ((at - Makkah).magnitude < 1.6f || (at - Madinah).magnitude < 1.6f) continue;
+                float score = -(at - looksAt).magnitude + (guarded.TryGetValue(cell, out var c) ? 3f + c.City.Size : 0f);
+                if (score <= most) continue;
+                most = score;
+                best = cell;
+                enemy = other;
+            }
+            if (best < 0) return null;
+            var plan = new BattlePlan { Me = me, Enemy = enemy, At = LandGrid.LonLat(best), Year = year, Seed = 1 + best % 9973 };
+            LandAt(best, plan.Land);
+            float near = 4f;
+            foreach (var c in cities)
+            {
+                float far = (c.City.At - plan.At).magnitude;
+                if (far >= near) continue;
+                near = far;
+                plan.Place = c.City.NameIn(year);
+            }
+            // Both generals bring about the same number of men, but a much stronger country still has an advantage.
+            plan.Odds = Mathf.Clamp(Mathf.Pow((float)(me.Power / Math.Max(1.0, enemy.Power)), 0.22f), 0.72f, 1.4f);
+            return plan;
+        }
+
+        /// <summary>What a battle did to the war.</summary>
+        public struct BattleGain { public double MyLoss, TheirLoss; public int Cells; public bool Won; }
+
+        /// <summary>
+        /// The battle is over. It counts about as much as one landing or a few missiles: some soldiers on both sides, and a small round piece of
+        /// land for the winner. So a good general can turn a close war, but one battle never decides it. winner: 0 = me, 1 = the enemy.
+        /// </summary>
+        public BattleGain EndBattle(BattlePlan plan, int winner, float myLost, float theirLost, bool retreated)
+        {
+            var gain = new BattleGain { Won = winner == 0 };
+            NextBattle = Clock + BattleRest;
+            Fighter me = plan.Me, enemy = plan.Enemy;
+            if (me.Out || enemy.Out || Winner >= 0) return gain;
+            float weight = Even ? 0.4f : 1f; // Face the Legends is balanced to the last soldier
+            gain.MyLoss = Math.Min(me.Active, me.Active * 0.022 * weight * Mathf.Clamp01(myLost) * (winner == 0 ? 0.7f : 1f));
+            gain.TheirLoss = Math.Min(enemy.Active, enemy.Active * 0.022 * weight * Mathf.Clamp01(theirLost) * (winner == 0 ? 1.25f : 0.8f));
+            me.Active -= gain.MyLoss;
+            me.Lost += gain.MyLoss;
+            enemy.Active -= gain.TheirLoss;
+            enemy.Lost += gain.TheirLoss;
+            Fighter by = winner == 0 ? me : enemy, from = winner == 0 ? enemy : me;
+            int radius = retreated ? 2 : winner == 0 ? (Even ? 4 : 6) : Even ? 2 : 3, middle = LandGrid.CellAt(plan.At);
+            from.LastEnemy = by;
+            camps.Add((middle, Clock + 25f));
+            for (int y = -radius; y <= radius; y++)
+                for (int x = -radius; x <= radius; x++)
+                {
+                    if (x * x + y * y > radius * radius + random.Next(4)) continue;
+                    int cell = LandGrid.Step(middle, x, y);
+                    var owner = byNumber[grid.Owner[cell]];
+                    Vector2 at = LandGrid.LonLat(cell);
+                    if (owner != from || (at - Makkah).magnitude < 0.6f || (at - Madinah).magnitude < 0.6f) continue;
+                    Take(cell, by, false);
+                    gain.Cells++;
+                }
+            Blasts.Add(new Blast { At = plan.At, Big = true });
+            return gain;
+        }
+
         // ---------- Every moment ----------
 
         /// <summary>Plays the war on by some seconds (already multiplied by the speed button).</summary>

@@ -19,9 +19,15 @@ namespace Wars
 
         private void Live(float time, float dt)
         {
+            close.Clear();
             Turning(time);
             People(time);
             March(time);
+            Parades(time);
+            Market(time);
+            Children(time);
+            Builders(time);
+            if (Walking) Myself();
             Cars(time);
             Animals(time);
             if (wet) Ships(time);
@@ -68,6 +74,7 @@ namespace Wars
 
         private void Figure(string model, Vector2 at, Vector2 way, float size, Color paint, Color skin, float step, float walks, float lift = 0f)
         {
+            if (Walking && model != "leader" && (new Vector2(at.x, at.y) - eyeAt).sqrMagnitude < 7f) return; // nobody stands right in front of the eye
             crowd.Add(Models.Get(model), Matrix4x4.TRS(new Vector3(at.x, FloorAt(at) + lift, at.y), Facing(way), Vector3.one * size), paint, skin, step, walks);
         }
 
@@ -145,6 +152,7 @@ namespace Wars
                 Color paint = woman && !leader ? Color.Lerp(Clothes[(i * 3 + 1) % 8], Clothes[job], 0.35f) : Clothes[job];
                 paint = Color.Lerp(paint, i % 3 == 0 ? Color.white : i % 3 == 1 ? Color.black : CarColors[i % CarColors.Length], leader ? 0f : 0.05f + 0.14f * Rnd(i, 9));
                 Figure(BodyOf(job, woman, i), at, way, FigureSize * (0.94f + 0.03f * (i % 5)), paint, Skins[i * 7 % Skins.Length], step, walks, lift);
+                if (Walking) close.Add((new Vector3(at.x, 0f, at.y), job == 6 ? 500 + i : i));
                 if (leader) named.Add((new Vector3(at.x, 3.5f, at.y), Plan.Names[i]));
             }
             if (!all || !paintGround) return;
@@ -234,6 +242,11 @@ namespace Wars
                 {
                     float s = time * speed + length * (i + 0.25f * (i % 3)) / cars + r * 131f;
                     Vector2 at = Around(rings[r], s), way = Around(rings[r], s + 1.6f) - Around(rings[r], s - 1.6f);
+                    if (Walking && (at - me).sqrMagnitude < 10f) // a car pushes you to the side of the street
+                    {
+                        Vector2 side = new Vector2(way.y, -way.x).normalized, next = me + side * (Vector2.Dot(me - at, side) < 0f ? -0.25f : 0.25f);
+                        if (Free(next)) me = next;
+                    }
                     int what = (int)(Rnd(i, r + 3) * 8.99f);
                     string model = !motors ? "cart" : what == 3 ? "bus" : what == 5 ? "truck/1/" + i % 2 : "car/1/" + what % 3;
                     crowd.Add(Models.Get(model), Matrix4x4.TRS(new Vector3(at.x, 0.06f, at.y), Facing(way), Vector3.one * 1.18f), CarColors[(int)(Rnd(i, r + 11) * 5.99f)], Skins[1], time * 6f, motors ? 0f : 0.8f);
@@ -405,25 +418,6 @@ namespace Wars
             }
             // light falls out of the windows of the houses
             foreach (var t in things.Values) if (t.R != null && t.Place >= 0 && !t.Above && Plan.Lamp && t.Box.size.y > 3f && t.Box.size.y < 40f && t.Box.min.y > -3f) puffs.Flat(new Vector3(t.Box.center.x, 0.22f, t.Box.min.z + 0.5f), t.Box.size.x * 0.6f, 5f, new Color(1f, 0.75f, 0.42f, 0.2f * on));
-        }
-
-        private void Weather(float time)
-        {
-            if (kind == 1) return;
-            Vector3 middle = new Vector3(spot.x, 0f, spot.y);
-            float room = Mathf.Min(120f, far);
-            if (kind == 2)
-                for (int i = 0; i < 170; i++) // snowflakes
-                {
-                    float y = Mathf.Repeat(Rnd(i, 3) * 50f - time * (2.6f + Rnd(i, 4)), 50f);
-                    puffs.Add(middle + new Vector3((Rnd(i, 1) - 0.5f) * room * 1.7f + Mathf.Sin(time * 0.7f + i) * 1.5f, y * room / 120f, (Rnd(i, 2) - 0.5f) * room * 1.2f), 0.0024f * room, Lit(Color.white, 0.85f), 1f, 0);
-                }
-            else
-                for (int i = 0; i < 9; i++) // dust in the wind
-                {
-                    float x = Mathf.Repeat(Rnd(i, 1) * 330f + time * (5f + i % 3), 330f) - 165f, fade = Mathf.Clamp01((165f - Mathf.Abs(x)) / 50f);
-                    puffs.Add(middle + new Vector3(x, 3f, (Rnd(i, 2) - 0.35f) * 150f), 15f + i % 3 * 4f, Lit(C("E8CB98"), 0.1f * fade), 1f, 1, i);
-                }
         }
     }
 }

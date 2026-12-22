@@ -232,6 +232,9 @@ namespace Wars
             if (village && repaint)
             {
                 villageView.Plan.Read(Home);
+                villageView.Plan.Season = Game.Season;
+                villageView.Mood = Game.Player.Mood;
+                villageView.Paused = window != Window.None || Game.Questions.Count > 0 || Game.Ending != null;
                 villageView.Flag = Game.Player.Nation.Flag;
                 villageView.Want();
                 villageView.Point(Event.current.mousePosition, !TownBlocked());
@@ -242,23 +245,26 @@ namespace Wars
 
             bool covered = window != Window.None || Game.Questions.Count > 0 || Game.Ending != null;
             if (covered && !repaint) GUI.enabled = false;
-            DrawHomeTop();
-            DrawStocks();
-            DrawNews();
-            DrawHomeBar();
-            if (village) DrawLandArrows();
+            bool walks = village && villageView.Walking;
+            if (walks) DrawWalk();
+            else
+            {
+                DrawHomeTop();
+                DrawStocks();
+                DrawNews();
+                DrawHomeBar();
+            }
+            if (Game == null) return;
+            if (!village) DrawBattleButton();
+            if (village && !walks) { DrawLandArrows(); DrawWalkButton(); }
             if (Selected != null && Game.Of(Selected) is Realm gone && gone.Dead) Select(null);
             if (!village && Selected != null && Selected != Game.Player.Nation) DrawHomeCard(Game.Of(Selected));
-            if (village && !covered && !villageView.Dragged && Event.current.type == EventType.MouseUp && Event.current.button == 0)
+            if (village && !walks && !covered && !villageView.Dragged && Event.current.type == EventType.MouseUp && Event.current.button == 0)
             {
                 bool onPanel = WarSound.Covers(GameInput.PointerScreen);
                 foreach (var p in panels) onPanel |= p.Contains(Event.current.mousePosition);
                 int place = onPanel ? -1 : villageView.At(Event.current.mousePosition);
-                if (place == VillageView.MinePlace) { window = Window.Dig; digText = null; }
-                else if (place == (int)Place.Lab) window = Window.Invent;
-                else if (place == (int)Place.Market) window = Window.Market;
-                else if (place == (int)Place.Barracks) window = Window.Soldiers;
-                else if (place >= 0) { window = Window.Work; armyTab = place > (int)Place.Barracks && place < Homeland.Places; }
+                OpenPlace(place);
             }
             GUI.enabled = true;
             if (Game == null || !covered) return;
@@ -278,6 +284,55 @@ namespace Wars
                 case Window.Paper: DrawPaper(); break;
                 case Window.HomeHelp: DrawHomeHelp(); break;
             }
+        }
+
+        private void OpenPlace(int place)
+        {
+            if (place == VillageView.MinePlace) { window = Window.Dig; digText = null; }
+            else if (place == (int)Place.Lab) window = Window.Invent;
+            else if (place == (int)Place.Market) window = Window.Market;
+            else if (place == (int)Place.Barracks) window = Window.Soldiers;
+            else if (place >= 0) { window = Window.Work; armyTab = place > (int)Place.Barracks && place < Homeland.Places; }
+        }
+
+        // ---------- Walking in the street ----------
+
+        private void DrawWalkButton()
+        {
+            var r = Panel(new Rect(Ui.Width / 2f - 130f, 94f, 260f, 54f));
+            if (Ui.IconButton(new Rect(r.x + 5f, r.y + 4f, r.width - 10f, 44f), "people", "Walk in your town")) { villageView.Walk(true); walkHint = Time.unscaledTime + 9f; }
+        }
+
+        private float walkHint;
+
+        private void DrawWalk()
+        {
+            var r = Panel(new Rect(Ui.Width / 2f - 130f, 20f, 260f, 54f));
+            if (Ui.IconButton(new Rect(r.x + 5f, r.y + 4f, r.width - 10f, 44f), "undo", "Stop walking")) { villageView.Walk(false); return; }
+            villageView.DrawStick();
+            if (GameInput.ByTouch)
+            {
+                var j = Panel(new Rect(Ui.Width - 140f, Ui.Height - 150f, 104f, 104f), Ui.Dark);
+                Ui.Icon(new Rect(j.center.x - 22f, j.y + 12f, 44f, 44f), "north", Color.white);
+                Ui.Label(new Rect(j.x, j.y + 62f, j.width, 30f), "Jump", White(17, TextAnchor.MiddleCenter));
+                if (GUI.Button(j, GUIContent.none, GUIStyle.none)) villageView.Jump();
+            }
+            int near = villageView.Near;
+            if (near >= 0 && window == Window.None)
+            {
+                string name = near == VillageView.MinePlace ? "Mine" : near < Homeland.Places ? Homeland.PlaceNames[near] : null;
+                if (name != null)
+                {
+                    var b = Panel(new Rect(Ui.Width / 2f - 150f, Ui.Height - 92f, 300f, 60f));
+                    if (Ui.IconButton(new Rect(b.x + 6f, b.y + 5f, b.width - 12f, 48f), "home", name, true)) OpenPlace(near);
+                }
+            }
+            if (Time.unscaledTime > walkHint) return;
+            string text = GameInput.ByTouch ? "Left thumb: walk. Right thumb: look around." : "WASD: walk. Shift: run. Space: jump. Hold the mouse button and move it to look around.";
+            float wide = Ui.Size(White(18), text).x + 40f;
+            var h = new Rect(Ui.Width / 2f - wide / 2f, 86f, wide, 40f);
+            GUI.Box(h, GUIContent.none, Ui.Dark);
+            Ui.Label(h, text, White(18, TextAnchor.MiddleCenter));
         }
 
         // Is the mouse over a window or a button? Then it does not move the town.
@@ -1030,7 +1085,7 @@ namespace Wars
             string[] lines =
             {
                 "You lead ten people in " + Home.Land.Name + ". Nobody in the world knows " + Game.Player.Name + " yet.",
-                GameInput.ByTouch ? "Drag to move around your town, and use two fingers to come closer. Tap a building to open it." : "Drag to move around your town, and scroll to come closer. Hold the right mouse button to turn. Click a building to open it.",
+                GameInput.ByTouch ? "Drag to move around your town, and use two fingers to come closer. Tap a building to open it. Or walk through it yourself!" : "Drag to move around your town, and scroll to come closer. Hold the right mouse button to turn. Click a building to open it. Or walk through it yourself!",
                 "First they need food and water. Give people jobs in the People window. If the numbers on the left are red, change something fast!",
                 "Build more houses, and more people come. Wood and stone come from your gatherers. The arrows at the sides go to your farms and to your army.",
                 "Mix two things in the Invent window. Sand and fire make glass. What do stone and wood make?",

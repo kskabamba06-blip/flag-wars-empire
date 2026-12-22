@@ -7,7 +7,7 @@ namespace Wars
     {
         // ---------- People. Cloth gets the first colour of the figure, skin the second one ----------
 
-        private enum Hat { Hair, Scarf, Straw, Helmet, Soldier, Turban, Knight, Fur, Cap }
+        private enum Hat { Hair, Scarf, Straw, Helmet, Soldier, Turban, Knight, Fur, Cap, Tall }
 
         private static void Person(Shape s, Hat hat, int seed, Color legs, bool dress = false, float armSwing = 0.65f)
         {
@@ -53,6 +53,10 @@ namespace Wars
                     break;
                 case Hat.Knight:
                     s.Use(C("C3CAD1"), Mat.Metal).Ball(0f, 1.8f, 0.01f, 0.29f, 0.3f, 0.3f, 10, 0.6f).Box(0f, 1.62f, -0.27f, 0.06f, 0.26f, 0.05f, true, true).Cylinder(0f, 2.06f, 0f, 0.05f, 0.01f, 0.2f, 6);
+                    break;
+                case Hat.Tall:
+                    s.Use(C("22252B")).Cylinder(0f, 1.86f, 0f, 0.25f, 0.29f, 0.36f, 10).Box(0f, 1.86f, -0.27f, 0.34f, 0.04f, 0.16f, true, true).Use(Gold, Mat.Metal).Box(0f, 2.04f, -0.28f, 0.14f, 0.14f, 0.04f, true, true);
+                    s.Use(White, Mat.Cloth).Cylinder(0f, 2.2f, -0.2f, 0.05f, 0.07f, 0.22f, 6);
                     break;
                 case Hat.Fur:
                     s.Use(C("E9E2D4")).Blob(0f, 1.82f, 0.08f, 0.36f, 0.34f, 0.32f, 0.1f, seed).Use(White, Mat.Skin).Ball(0f, 1.74f, -0.1f, 0.21f, 0.23f, 0.18f, 8);

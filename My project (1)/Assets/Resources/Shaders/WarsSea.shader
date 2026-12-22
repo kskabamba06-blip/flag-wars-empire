@@ -19,13 +19,12 @@ Shader "Wars/Sea"
 
             struct v2f { float4 pos : SV_POSITION; float2 lonLat : TEXCOORD0; float3 disc : TEXCOORD1; };
 
-            // Waves that are as big on the screen from far away as from close by: two sizes that fade into each other while you zoom.
-            float SeaWave(float2 p, float t) { return WarsNoise(p + t * float2(0.5, 0.2)) + 0.5 * WarsNoise(p * 2.3 - t * float2(0.4, 0.7)) + 0.25 * WarsNoise(p * 5.1 + t * float2(0.9, -0.6)); }
+            sampler2D _WarsSoft; // soft hills with their slopes. Its smaller copies are smooth, so far water has no grain.
 
+            // Waves that are as big on the screen from far away as from close by: two sizes that fade into each other while you zoom.
             float2 SeaSlope(float2 p, float t)
             {
-                float h = SeaWave(p, t);
-                return float2(SeaWave(p + float2(0.2, 0), t) - h, SeaWave(p + float2(0, 0.2), t) - h) * 5;
+                return (tex2D(_WarsSoft, p * 0.13 + t * float2(0.05, 0.02)).gb - 0.5) * 1.6 + (tex2D(_WarsSoft, p * 0.31 - t * float2(0.06, 0.09)).gb - 0.5) * 1.1;
             }
 
             v2f vert (float4 vertex : POSITION)
@@ -53,14 +52,14 @@ Shader "Wars/Sea"
                     float2 w = i.lonLat;
                     float wave = WarsNoise(w * 7 + _Time.y * 0.25) * WarsNoise(w * 9 - _Time.y * 0.2);
                     c *= 1 + (wave - 0.25) * 0.4 * near;
-                    float3 info = tex2D(_WarsInfo, WarsEarthUv(i.lonLat)).rgb;
-                    c *= lerp(1, clamp(info.g * 2, 0.4, 1.6), 0.25);
+                    float3 info = tex2Dbias(_WarsInfo, float4(WarsEarthUv(i.lonLat), 0, 0.7)).rgb;
+                    c *= lerp(1, clamp(info.g * 2, 0.4, 1.6), 0.25 - 0.15 * saturate(_WarsEye.w / 45) * _WarsEye.z);
                     float ice = WarsIceAt(i.lonLat);
                     if (_WarsEye.z > 0.5) // the flat map leans: the sun shines on the waves, and far water has the colour of the sky
                     {
                         float zoom = -log2(max(_WarsEye.w, 0.5) / 60), low = floor(zoom), t = _Time.y * 0.35;
                         float2 slope = lerp(SeaSlope(i.lonLat * exp2(low) * 1.6, t), SeaSlope(i.lonLat * exp2(low + 1) * 1.6, t), zoom - low) * 0.075;
-                        slope *= saturate(1.5 - max(fwidth(i.lonLat.x), fwidth(i.lonLat.y)) * exp2(low) * 14); // no sparkling dots where the waves are smaller than a pixel
+                        slope *= lerp(1, 0.3, saturate((_WarsEye.w - 12) / 40)); // calm from far away
                         float3 n = normalize(float3(-slope, -1)), view = normalize(_WorldSpaceCameraPos - float3(i.lonLat, 0)), sun = normalize(float3(-0.35, 0.72, -0.6));
                         float3 half1 = normalize(sun + view);
                         float day = 1 - _WarsNight, open = 1 - ice;

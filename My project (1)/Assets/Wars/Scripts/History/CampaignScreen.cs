@@ -109,6 +109,7 @@ namespace Wars
         {
             if (online && net != null) { net.Leave(); net = null; NewGame(); }
             if (Watching) movie.Close();
+            EndBattle();
             Save();
             enabled = false;
             EarthBackdrop.Season = -1f;
@@ -303,6 +304,7 @@ namespace Wars
         private void Update()
         {
             if (Watching) return;
+            if (battle != null) { PlayBattle(); return; }
             if (movieAt >= 0f && Time.unscaledTime > movieAt) { movieAt = -1f; if (Game != null) WatchMovie(); return; }
             if (loadAt >= 0f && Time.unscaledTime > loadAt) // one frame later, so that "Loading" can be seen
             {
@@ -373,7 +375,7 @@ namespace Wars
 
         public bool IsPointerOverUi(Vector2 screen)
         {
-            if (WarSound.Covers(screen) || home && village && page == Page.Play) return true;
+            if (battle != null || WarSound.Covers(screen) || home && village && page == Page.Play) return true;
             var p = new Vector2(screen.x / Ui.Scale, (Screen.height - screen.y) / Ui.Scale);
             foreach (var r in panels)
                 if (r.Contains(p)) return true;
@@ -408,8 +410,10 @@ namespace Wars
 
         private void OnGUI()
         {
+            useGUILayout = false; // every place is worked out by hand, so half of the events are not needed
             if (Watching) return;
             Ui.Begin();
+            if (battle != null) { battle.Draw(); return; }
             if (cam == null) cam = Camera.main;
             bool repaint = Event.current.type == EventType.Repaint;
             if (repaint) panelsBuilding.Clear();
@@ -686,6 +690,7 @@ namespace Wars
             DrawTop();
             DrawNews();
             DrawBar();
+            DrawBattleButton();
             if (placing != null) DrawPlacing();
             else if (Selected != null && Selected != Game.Player.Nation) DrawCard(Game.Of(Selected));
             GUI.enabled = true;

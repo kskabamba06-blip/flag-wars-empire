@@ -26,6 +26,7 @@ namespace Wars
         private readonly Volume volume;
         private readonly Material sky;
         private readonly Mesh skyMesh;
+        private bool wasSimple;
 
         /// <summary>Computers get sharper shadows and shining lamps; phones stay fast.</summary>
         public static bool Strong => !Application.isMobilePlatform;
@@ -33,7 +34,12 @@ namespace Wars
         private static bool ready;
 
         /// <summary>0 = everything, 1 = a bit simpler, 2 = the simplest pictures. It goes up by itself when this computer or phone is too slow.</summary>
-        public static int Slow { get; private set; }
+        public static int Slow { get => Quality.Level == Quality.Auto ? slow : Quality.High - Quality.Level; private set => slow = value; }
+        private static int slow;
+
+        /// <summary>The player chose other pictures.</summary>
+        public static void Again() { slow = 0; slowSince = -1f; ready = false; }
+
         private static float slowSince = -1f, sum;
         private static int counted, lastSeen;
 
@@ -46,13 +52,13 @@ namespace Wars
             sum += Mathf.Min(0.25f, Time.unscaledDeltaTime);
             counted++;
             if (sum < 3f) return;
-            bool slow = counted / sum < 27f;
+            bool late = counted / sum < 27f;
             sum = 0f;
             counted = 0;
-            if (!slow) { slowSince = -1f; return; }
+            if (!late) { slowSince = -1f; return; }
             if (slowSince < 0f) { slowSince = Time.unscaledTime; return; } // only when it stays slow
             slowSince = -1f;
-            if (Slow >= 2) return;
+            if (Quality.Level != Quality.Auto || Slow >= 2) return;
             Slow++;
             ready = false;
         }
@@ -131,7 +137,7 @@ namespace Wars
             urp.mainLightShadowmapResolution = Strong && Slow == 0 ? 4096 : Slow > 1 ? 1024 : 2048;
             urp.renderScale = Slow > 1 ? 0.75f : Slow > 0 ? 0.88f : 1f;
             urp.shadowCascadeCount = 1;
-            urp.supportsHDR = Strong;
+            urp.supportsHDR = Strong && Slow < 2;
         }
 
         public void Destroy()
@@ -156,9 +162,9 @@ namespace Wars
         public static DayLook Day(float day, float night, int kind)
         {
             day = Mathf.Clamp01(day);
-            float low = Mathf.Pow(1f - Mathf.Sin(day * Mathf.PI), 2.6f); // 1 when the sun stands near the ground
+            float noon = Mathf.Clamp01(Mathf.Sin(day * Mathf.PI)), low = Mathf.Pow(1f - noon, 2.6f); // 1 when the sun stands near the ground
             var d = new DayLook();
-            float turn = Mathf.Lerp(-108f, -34f, day) * Mathf.Deg2Rad, up = Mathf.Lerp(15f, 47f, Mathf.Pow(Mathf.Sin(day * Mathf.PI), 0.8f)) * Mathf.Deg2Rad;
+            float turn = Mathf.Lerp(-108f, -34f, day) * Mathf.Deg2Rad, up = Mathf.Lerp(7f, 47f, Mathf.Pow(noon, 0.8f)) * Mathf.Deg2Rad;
             var sun = new Vector3(Mathf.Sin(turn) * Mathf.Cos(up), Mathf.Sin(up), -Mathf.Cos(turn) * Mathf.Cos(up)).normalized;
             var moon = new Vector3(-0.55f, 0.72f, -0.42f).normalized;
             d.SunWay = Vector3.Lerp(sun, new Vector3(sun.x, -0.3f, sun.z), night).normalized;
@@ -178,7 +184,7 @@ namespace Wars
             d.HazeThick = kind == 0 ? 0.0011f : 0.0009f;
             d.HazeFrom = 170f;
             d.Glow = Color.Lerp(Color.Lerp(Hex("FFF0CF"), Hex("FF9A4F"), low), Hex("7F97DA"), night).linear;
-            d.GlowPower = Mathf.Lerp(Mathf.Lerp(0.4f, 1.1f, low), 0.25f, night);
+            d.GlowPower = Mathf.Lerp(Mathf.Lerp(0.4f, 1.5f, low), 0.25f, night);
             d.Night = night;
             d.Lamps = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(night * 1.5f + low * 0.35f - 0.1f));
             d.Bright = Mathf.Lerp(1f, 1.12f, night);
@@ -192,6 +198,14 @@ namespace Wars
             Sun.intensity = d.SunPower;
             Sun.transform.rotation = Quaternion.LookRotation(-d.Way);
             Sun.shadowStrength = Mathf.Lerp(0.92f, 0.7f, d.Night);
+            bool simple = Slow > 1;
+            if (simple != wasSimple)
+            {
+                wasSimple = simple;
+                Sun.shadows = simple ? LightShadows.None : LightShadows.Soft; // the biggest part of the work on a phone
+                Cam.GetUniversalAdditionalCameraData().renderPostProcessing = Strong && !simple;
+                Cam.allowHDR = Strong && !simple;
+            }
             Vector4 V(Color c, float a) => new Vector4(c.r, c.g, c.b, a);
             Shader.SetGlobalVector(SkyTopId, V(d.SkyTop, d.Stars));
             Shader.SetGlobalVector(SkyLowId, V(d.SkyLow, 1f));

@@ -8,13 +8,12 @@ namespace Wars
     /// The screens of the map say in OnGUI what they show (AddCity, AddBall, AddWar), and it is drawn with the next picture.
     /// </summary>
     [DefaultExecutionOrder(50)]
-    public class MapStage : MonoBehaviour
+    public partial class MapStage : MonoBehaviour
     {
         private struct Town { public City City; public int Year; public float Wide; }
         private struct Ball { public Texture Flag; public Vector2 At; public float High, Lift, Squash, Lean, Open; public Vector2 Look; public bool Picked; }
         private struct House { public string Model; public Vector2 At; public float Wide; }
         private struct Fight { public LiveWar War; public Color Red, Blue; public int Year; }
-        private class Moves { public Vector2 At, Way = Vector2.right; public float Walk, Step; public int Seen; }
 
         private static MapStage me;
         private static int asked = -9;
@@ -33,6 +32,9 @@ namespace Wars
             if (asked != Time.frameCount) { asked = Time.frameCount; Forget(); }
             return true;
         }
+
+        /// <summary>Is a war shown on the map? Then there are fewer clouds.</summary>
+        public static bool AtWar => fights.Count > 0;
 
         private static void Forget() { towns.Clear(); balls.Clear(); houses.Clear(); fights.Clear(); }
 
@@ -70,7 +72,7 @@ namespace Wars
             go.transform.SetParent(transform, false);
             sun = go.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.cullingMask = ~(1 << Town3D.Layer);
+            sun.cullingMask = ~(1 << Town3D.Layer | 1 << BattleView.Layer);
             sun.shadowBias = 0.4f;
             sun.shadowNormalBias = 0.3f;
             sun.transform.rotation = Quaternion.LookRotation(-SunWay);
@@ -93,8 +95,8 @@ namespace Wars
         private void Light()
         {
             dark = Mathf.MoveTowards(dark, EarthBackdrop.Night && EarthBackdrop.Real ? 1f : 0f, Application.isPlaying ? Time.unscaledDeltaTime * 1.5f : 1f);
-            sun.color = Color.Lerp(C("FFF3DC"), C("9DB8FF"), dark);
-            sun.intensity = Mathf.Lerp(1.25f, 0.28f, dark);
+            sun.color = Color.Lerp(C("FFE8C2"), C("9DB8FF"), dark);
+            sun.intensity = Mathf.Lerp(1.34f, 0.28f, dark);
             bool shadows = Map3D.Size < 30f && Stage3D.Slow < 2;
             sun.shadows = shadows ? LightShadows.Soft : LightShadows.None;
             sun.shadowStrength = Mathf.Lerp(0.85f, 0.5f, dark) * Mathf.InverseLerp(30f, 24f, Map3D.Size);
@@ -146,6 +148,7 @@ namespace Wars
             foreach (var h in houses) if (seen.Contains(h.At)) Stand(h.Model, h.At, h.Wide * one / Mathf.Max(1f, Models.Get(h.Model).bounds.size.x), 0f, Color.white);
             foreach (var b in balls) if (seen.Contains(b.At)) DrawBall(b);
             foreach (var f in fights) DrawWar(f);
+            Leftovers();
             crowd.Draw(view, sun.shadows != LightShadows.None);
             puffs.Draw(view);
         }
@@ -244,12 +247,14 @@ namespace Wars
             { "Sydney", ("shells", 1973, 0.85f) }, { "Tokyo", ("redtower", 1958, 0.95f) }, { "Beijing", ("longwall", 1400, 1.1f) }, { "Amsterdam", ("oldmill", 1500, 0.7f) },
         };
 
+        private readonly string[] cityModels = new string[5 * 24]; // names made only once
+
         private void DrawCity(Town t)
         {
             var c = t.City;
             int look = t.Year < 900 ? 1 : t.Year < 1860 ? 2 : t.Year < 1955 ? 3 : 4, kind = 0;
             foreach (char ch in c.Name) kind = (kind * 31 + ch) % 6;
-            string model = "city/" + look + "/" + (kind * 10 + c.Size);
+            string model = cityModels[look * 24 + kind * 4 + c.Size] ??= "city/" + look + "/" + (kind * 10 + c.Size);
             float size = t.Wide * one / (c.Size == 3 ? 13f : c.Size == 2 ? 10f : 7f);
             Stand(model, c.At, size, 0f, Color.white);
             if (dark > 0.05f) puffs.Add(Map3D.At(c.At, size * 1.2f), t.Wide * one * 0.75f, new Color(1f, 0.76f, 0.42f, 0.34f * dark), 0f, 0);
@@ -277,171 +282,6 @@ namespace Wars
             Graphics.RenderMesh(new RenderParams(ballMat) { camera = cam, matProps = block, shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On, receiveShadows = true, worldBounds = new Bounds(at, Vector3.one * r * 3f) }, ball, 0,
                 Matrix4x4.TRS(at, turned, new Vector3(r * (1f + b.Squash), r * (1f - b.Squash), r)));
             if (sun.shadows == LightShadows.None) puffs.Flat(Map3D.At(b.At + new Vector2(r * 0.25f, -r * 0.2f), r * 0.03f), r * 1.1f, r * 0.6f, new Color(0f, 0f, 0f, 0.4f), 0f, 1f);
-        }
-
-        // ---------- Wars ----------
-
-        private readonly Dictionary<LiveWar.Unit, Moves> moves = new Dictionary<LiveWar.Unit, Moves>();
-        private static readonly Vector2[] Places = { new Vector2(0f, -1.1f), new Vector2(-1.7f, 0.7f), new Vector2(1.7f, 0.7f), new Vector2(0f, 2.2f) };
-        private int purge;
-
-        private static int Number(object o) => (System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o) * 7919 & 0x7fffffff) % 9973;
-
-        /// <summary>How big a group of soldiers is on the screen, in the units of Ui.</summary>
-        public static float UnitSize => Mathf.Clamp(Screen.height / (2f * Map3D.Size) / Ui.Scale * 0.55f, 9f, 20f) * Mathf.Lerp(1.9f, 1f, Mathf.InverseLerp(2f, 9f, Map3D.Size));
-
-        /// <summary>How high above the ground its flag flies, in degrees.</summary>
-        public static float FlagHigh => UnitSize * 1.5f * 2f * Map3D.Size / Screen.height * Ui.Scale;
-
-        private void DrawWar(Fight f)
-        {
-            float metre = UnitSize * one * 1.35f / 2.1f, dt = Application.isPlaying ? Mathf.Clamp(Time.unscaledDeltaTime, 0.001f, 0.1f) : 0.02f;
-            bool old = f.War.Old;
-            int year = f.Year;
-            purge++;
-            foreach (var u in f.War.Units)
-            {
-                if (!moves.TryGetValue(u, out var m)) moves[u] = m = new Moves { At = u.At, Way = u.Of.Side == 0 ? Vector2.right : Vector2.left };
-                Vector2 went = u.At - m.At;
-                float fast = went.magnitude / dt / Mathf.Max(0.001f, metre); // in its own metres a second
-                m.At = u.At;
-                m.Seen = purge;
-                if (fast > 0.25f && fast < 200f) { m.Way = Vector2.Lerp(m.Way, went.normalized, 1f - Mathf.Exp(-6f * dt)); m.Walk = Mathf.MoveTowards(m.Walk, 1f, dt * 4f); } else m.Walk = Mathf.MoveTowards(m.Walk, 0f, dt * 2f);
-                m.Step += dt * 8f * Mathf.Max(0.15f, m.Walk);
-                if (!seen.Contains(u.At) || u.Seen < 0.03f) continue;
-                int n = Number(u), kind = n % 10;
-                float turn = Turn(m.Way), size = metre * Mathf.Lerp(0.3f, 1f, u.Seen);
-                Color paint = Color.Lerp(u.Of.Side == 0 ? f.Red : f.Blue, year >= 1915 ? C("7C8466") : u.Of.Nation.Color, year >= 1915 ? 0.42f : 0.2f); // red against blue, so you always know who is who
-                Vector2 way = m.Way.sqrMagnitude > 0.001f ? m.Way.normalized : Vector2.right, side = new Vector2(way.y, -way.x);
-                void Group(string a, string b, float each, int count, float wide, float legs = 1f)
-                {
-                    for (int i = 0; i < count; i++)
-                    {
-                        Vector2 p = Places[i] * wide;
-                        Stand(i % 2 == 0 ? a : b, u.At + (side * p.x - way * p.y) * size, size * each, turn + (i * 37 + n) % 17 - 8f, paint, m.Step + i, m.Walk * legs);
-                    }
-                }
-                if (old)
-                {
-                    if (kind < 5) Group("small/2", "small/2", 1f, 3, 0.8f);
-                    else if (kind < 8) Group("small/3", "small/3", 1f, 3, 0.8f);
-                    else Group(n % 3 == 0 ? "small/6" : "small/5/" + n % 3, "small/5/" + (n + 1) % 3, 0.85f, 2, 0.8f);
-                }
-                else if (year < 1915)
-                {
-                    if (kind < 7) Group("small/4", "small/4", 1f, 3, 0.8f);
-                    else if (kind == 7) Group("small/5/" + n % 3, "small/5/" + (n + 1) % 3, 0.85f, 2, 0.8f);
-                    else Group("small/7", "small/4", 0.95f, 2, 0.8f);
-                }
-                else if (kind < 5) Group("small/1", "small/1", 1f, 3, 0.8f);
-                else if (kind < 9) Group("small/8", "small/8", 0.52f, 1, 0f);
-                else Group("small/9", "small/1", 0.75f, 2, 0.8f);
-                if (old || m.Walk > 0.3f) continue;
-                float flash = Mathf.Repeat(now * 0.37f + n * 0.618f, 1f); // now and then somebody shoots
-                if (flash < 0.035f)
-                {
-                    float reach = kind >= 5 && kind < 9 && year >= 1915 ? 3.1f : 1f, high = kind >= 5 && year >= 1915 ? 1.1f : 1.2f;
-                    puffs.Add(Map3D.At(u.At + way * reach * size, high * size), size * (reach > 2f ? 1.3f : 0.6f), new Color(1f, 0.8f, 0.35f, 0.95f), 0.1f, 0);
-                }
-                else if (flash < 0.3f && (kind >= 5 || year < 1915)) puffs.Add(Map3D.At(u.At + way * (kind >= 5 && year >= 1915 ? 3.2f : 1.2f) * size, (1.2f + flash * 4f) * size), size * (0.4f + flash * 3f), new Color(0.85f, 0.84f, 0.8f, 0.5f * (1f - flash / 0.3f)), 1f, 1, n);
-            }
-            if (purge % 600 == 0) { var gone = new List<LiveWar.Unit>(); foreach (var p in moves) if (purge - p.Value.Seen > 300) gone.Add(p.Key); foreach (var g in gone) moves.Remove(g); }
-
-            foreach (var s in f.War.Shots) DrawShot(s, s.From.Side == 0 ? f.Red : f.Blue, old, year, metre);
-            foreach (var b in f.War.Blasts) if (seen.Contains(b.At)) Blast(b, old);
-        }
-
-        private void DrawShot(LiveWar.Shot s, Color team, bool old, int year, float metre)
-        {
-            Vector2 way = s.End - s.Start;
-            float length = way.magnitude, t = Mathf.Clamp01(s.T);
-            if (length < 0.001f) return;
-            Vector2 at = Vector2.Lerp(s.Start, s.End, t);
-            int n = Number(s);
-            Color paint = Color.Lerp(team, s.From.Nation.Color, 0.25f);
-            if (s.March)
-            {
-                for (int i = 0; i < 5; i++)
-                {
-                    Vector2 p = Vector2.Lerp(s.Start, s.End, Mathf.Clamp01(s.T * 1.2f - i * 0.05f));
-                    if (seen.Contains(p)) Stand(old ? i == 0 ? "small/5/1" : "small/2" : year < 1915 ? "small/4" : "small/1", p, metre, Turn(way), paint, now * 8f + i, 1f);
-                }
-                return;
-            }
-            if (s.Ship)
-            {
-                if (!seen.Contains(at)) return;
-                string ship = year < 1890 || old ? "sailship" : n % 3 == 0 ? "cargo" : "warship";
-                float size = metre * 0.42f, bob = Mathf.Sin(now * 2f + n) * 0.1f;
-                crowd.Add(Models.Get(ship), Matrix4x4.TRS(new Vector3(at.x, at.y, -bob * size), Map3D.Stand * Quaternion.Euler(Mathf.Sin(now * 1.7f + n) * 3f, Turn(way), Mathf.Sin(now * 1.3f + n) * 4f), Vector3.one * size), Color.Lerp(paint, C("8E9AA6"), ship == "warship" ? 0.6f : 0.1f), Color.white);
-                Vector2 d = way / length, across = new Vector2(d.y, -d.x);
-                for (int k = 0; k < 10; k++)
-                    foreach (int side in new[] { -1, 1 })
-                        puffs.Flat((Vector3)(at - d * (3f + k * 2.2f) * size + across * side * (0.9f + k * 0.4f) * size) + Vector3.back * 0.05f * size, 1.1f * size, 2f * size, new Color(1f, 1f, 1f, 0.5f * (1f - k / 10f) * Mathf.Lerp(1f, 0.4f, dark)), Mathf.Atan2(-d.x, d.y) * Mathf.Rad2Deg, 1f);
-                return;
-            }
-            float high = Mathf.Min(length * 0.42f, Map3D.Size * 0.55f), z0 = Map3D.At(s.Start).z, z1 = Map3D.At(s.End).z;
-            Vector3 On(float u, float top) { Vector2 p = Vector2.LerpUnclamped(s.Start, s.End, u); return new Vector3(p.x, p.y, Mathf.Lerp(z0, z1, u) - top * 4f * u * (1f - u)); }
-            if (old) // a cloud of arrows
-            {
-                for (int i = 0; i < 12; i++)
-                {
-                    float u = s.T * 1.25f - i % 4 * 0.05f - i * 0.011f;
-                    if (u <= 0f || u >= 1f) continue;
-                    var aside = new Vector3((i * 5 % 9 - 4) * 0.9f, (i * 7 % 9 - 4) * 0.7f, 0f) * metre;
-                    Vector3 p = On(u, high), q = On(u + 0.02f, high);
-                    crowd.Add(Models.Get("arrow"), Matrix4x4.TRS(p + aside, Quaternion.LookRotation(p - q, Vector3.back), Vector3.one * metre * 1.5f), Color.white, Color.white);
-                }
-                return;
-            }
-            if (year >= 1915 && n % 3 == 0) // a plane flies there and drops its bombs
-            {
-                float top = Mathf.Max(metre * 7f, length * 0.06f);
-                Vector3 p = On(t, 0f) + Vector3.back * top * Mathf.SmoothStep(0.5f, 1f, Mathf.Min(1f, t * 3f)), d = new Vector3(way.x, way.y, 0f) / length;
-                crowd.Add(Models.Get(year < 1950 ? "bomber" : "jet"), Matrix4x4.TRS(p, Quaternion.LookRotation(-d, Vector3.back) * Quaternion.Euler(0f, 0f, Mathf.Sin(now * 2f + n) * 9f), Vector3.one * metre * (year < 1950 ? 0.5f : 0.62f)), Color.Lerp(paint, C("AEBBC6"), 0.55f), Color.white);
-                for (int k = 1; k < 16; k++) { float u = t - k * 0.012f; if (u > 0f) puffs.Add(p - d * (length * k * 0.012f + metre * 1.6f), metre * (0.25f + k * 0.03f), new Color(1f, 1f, 1f, 0.5f * (1f - k / 16f)), 1f, 0); }
-                return;
-            }
-            Vector3 tip = On(t, high), next = On(t + 0.015f, high);
-            bool rocket = year >= 1944;
-            if (rocket) crowd.Add(Models.Get("missile"), Matrix4x4.TRS(tip, Quaternion.FromToRotation(Vector3.up, next - tip), Vector3.one * metre * 0.62f), team, Color.white);
-            else crowd.Add(Models.Get("shell"), Matrix4x4.TRS(tip, Quaternion.LookRotation(tip - next, Vector3.back), Vector3.one * metre * 1.4f), Color.white, Color.white);
-            for (int k = 0; k < (rocket ? 30 : 9); k++)
-            {
-                float u = t - k * 0.013f, fade = 1f - k / (rocket ? 30f : 9f);
-                if (u <= 0f) break;
-                puffs.Add(On(u, high), metre * (0.32f + (1f - fade) * 0.75f), new Color(0.93f, 0.93f, 0.93f, 0.62f * fade), 1f, 1, k + n);
-            }
-            if (rocket) puffs.Add(tip, metre * 1.5f, new Color(1f, 0.62f, 0.22f, 0.8f), 0f, 0);
-        }
-
-        private void Blast(LiveWar.Blast b, bool old)
-        {
-            float t = Mathf.Clamp01(b.Age / 1.6f), big = (b.Big ? 40f : 24f) * one * Mathf.Clamp(Screen.height / (2f * Map3D.Size) / Ui.Scale / 14f, 0.7f, 1.6f);
-            int n = Number(b);
-            if (old) // only dust
-            {
-                for (int k = 0; k < 6; k++) { float a = k * 1.05f + n; puffs.Add(Map3D.At(b.At + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * big * 0.5f * (0.3f + t), big * 0.35f * t), big * (0.3f + t * 0.4f), new Color(0.72f, 0.6f, 0.43f, 0.6f * (1f - t)), 1f, 1, k + n); }
-                return;
-            }
-            puffs.Flat(Map3D.At(b.At, big * 0.04f), big * (0.4f + t * 1.7f), big * (0.4f + t * 1.7f), new Color(1f, 0.85f, 0.6f, 0.6f * Mathf.Clamp01(1f - t * 3f)), 0f, 0.2f, 2); // a ring runs over the ground
-            for (int k = 0; k < 8; k++) // smoke goes up
-            {
-                float a = k * 0.785f + n, up = t * (0.6f + (k * 7 % 5) * 0.22f), wide = 0.18f + t * 0.42f;
-                puffs.Add(Map3D.At(b.At + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * big * wide, big * (0.15f + up * 1.5f)), big * (0.34f + t * 0.42f), new Color(0.2f, 0.18f, 0.17f, 0.78f * (1f - t)), 1f, 1, k + n);
-            }
-            if (t < 0.55f)
-                for (int k = 0; k < 6; k++)
-                {
-                    float a = k * 1.05f + n * 2f, f = 1f - t / 0.55f;
-                    puffs.Add(Map3D.At(b.At + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * big * 0.25f * (0.4f + t * 2f), big * (0.2f + t * 1.1f)), big * 0.5f * (0.5f + f * 0.6f), new Color(1f, 0.38f + 0.35f * f, 0.1f, 0.95f * f), 0.35f, 1, k + n);
-                }
-            if (t < 0.16f) puffs.Add(Map3D.At(b.At, big * 0.3f), big * 1.5f, new Color(1f, 0.95f, 0.75f, 1f - t / 0.16f), 0f, 0);
-            for (int k = 0; k < 7; k++) // sparks
-            {
-                float a = k * 0.9f + n * 3f, far = t * (0.9f + (k % 3) * 0.4f), high = t * 2.4f - t * t * 3.4f;
-                if (high > 0f) puffs.Add(Map3D.At(b.At + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * big * far, big * high), big * 0.07f, new Color(1f, 0.75f, 0.3f, 1f - t), 0f, 0);
-            }
         }
     }
 }

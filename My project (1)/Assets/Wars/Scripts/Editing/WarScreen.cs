@@ -29,6 +29,8 @@ namespace Wars
         private MapNation chooser;    // choosing a kind of war for this country
 
         public bool Active => war != null;
+        private BattleScreen battle;  // the player leads a battle in 3D
+        public bool InBattle => battle != null;
         public bool Busy => Active || chooser != null;
 
         public WarScreen(MapEditor owner, MapLabels mapLabels, Func<Rect, GUIStyle, Rect> drawPanel)
@@ -80,6 +82,8 @@ namespace Wars
         /// <summary>Ends the war. The new borders stay (one Undo brings the old ones back), or go away.</summary>
         public void Finish(bool keep)
         {
+            battle?.Close();
+            battle = null;
             if (war == null) return;
             var ended = war;
             war = null;
@@ -174,6 +178,14 @@ namespace Wars
         public void Update()
         {
             if (war == null || !war.Started) return;
+            if (battle != null)
+            {
+                battle.Update();
+                if (!battle.Done) return;
+                battle.Close();
+                battle = null;
+                namesAt = 0f;
+            }
             if (war.Winner < 0) WarSound.InWar();
             if (!paused && !askEnd && open == null) war.Play(Mathf.Min(Time.unscaledDeltaTime, 0.1f) * Speeds[speed]);
             foreach (var (city, _, by) in war.Taken) editor.Say(by.Nation.Name + " took " + city.NameIn(editor.Map.Year) + ".");
@@ -197,6 +209,12 @@ namespace Wars
         {
             if (chooser != null) { DrawChooser(); return; }
             if (war == null) return;
+            if (battle != null)
+            {
+                panel(new Rect(0, 0, Ui.Width, Ui.Height), GUIStyle.none); // the map behind it can't be moved
+                battle.Draw();
+                return;
+            }
             if (Event.current.type == EventType.Repaint && war.Started) WarDrawing.Draw(war, labels, cam, TeamColors[0], TeamColors[1]);
             // What lies behind an open window can be seen but not clicked.
             bool window = open != null || askEnd || war.Winner >= 0;
@@ -294,7 +312,8 @@ namespace Wars
 
         private void DrawButtons()
         {
-            var r = panel(new Rect(Ui.Width / 2f - 210f, Ui.Height - 106f, 420f, 84f), null);
+            bool started = war.Started;
+            var r = panel(new Rect(Ui.Width / 2f - (started ? 261f : 210f), Ui.Height - 106f, started ? 522f : 420f, 84f), null);
             float x = r.x + 10f;
             bool canClick = GUI.enabled;
             string label = !war.Started ? "Start" : paused ? "Go on" : "Pause";
@@ -310,6 +329,20 @@ namespace Wars
             {
                 var first = war.Fighters.Find(f => !f.Out);
                 if (first != null) Open(first, first.Side);
+            }
+            if (started)
+            {
+                GUI.enabled = canClick && war.Clock >= war.NextBattle;
+                if (Ui.BarButton(new Rect(x + 306f, r.y + 8f, 94f, 68f), "tank", "Battle"))
+                {
+                    var me = war.Fighters.Find(f => f.Side == 0 && !f.Out);
+                    Vector2 looksAt = editor.View.Unproject(Map3D.Centre, out Vector2 at) ? at : Vector2.zero;
+                    var plan = war.PlanBattle(me, looksAt, editor.Map.Year);
+                    if (plan == null) editor.Say("There is no front on land for a battle now.");
+                    else { plan.Night = EarthBackdrop.Night; battle = new BattleScreen(war, plan, TeamColors[0], TeamColors[1]); }
+                }
+                GUI.enabled = canClick;
+                x += 102f;
             }
             if (Ui.BarButton(new Rect(x + 306f, r.y + 8f, 94f, 68f), "stop", "End"))
             {

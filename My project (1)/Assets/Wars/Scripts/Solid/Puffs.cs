@@ -12,10 +12,11 @@ namespace Wars
         private readonly List<Puff> all = new List<Puff>();
         private readonly Mesh mesh;
         private readonly Material mat;
-        private readonly List<Vector3> points = new List<Vector3>();
-        private readonly List<Color> colors = new List<Color>();
-        private readonly List<Vector4> uvs = new List<Vector4>();
-        private readonly List<int> corners = new List<int>();
+        private float[] keys = new float[0];
+        private int[] order, corners;
+        private Vector3[] points;
+        private Color[] colors;
+        private Vector4[] uvs;
         private Vector3 eye, right, up;
         /// <summary>True on the world map, where the ground is the x-y plane and up is -z.</summary>
         public bool OnMap;
@@ -53,25 +54,41 @@ namespace Wars
             all.Add(new Puff { At = at, Right = new Vector3(Mathf.Cos(a), 0f, -Mathf.Sin(a)) * wide, Up = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * deep, Color = Mixed(c, solid), Kind = kind, Far = 1e9f });
         }
 
+        /// <summary>A streak of light or smoke from one place to another, like the way of a bullet.</summary>
+        public void Line(Vector3 a, Vector3 b, float wide, Color c, float solid = 0f, int kind = 0)
+        {
+            Vector3 way = (b - a) * 0.5f, middle = (a + b) * 0.5f, side = Vector3.Cross(way, middle - eye);
+            if (side.sqrMagnitude < 1e-8f) return;
+            all.Add(new Puff { At = middle, Right = side.normalized * wide, Up = way, Color = Mixed(c, solid), Kind = kind, Far = (middle - eye).sqrMagnitude });
+        }
+
         public void Draw(Camera cam)
         {
             if (all.Count == 0) return;
-            all.Sort((a, b) => b.Far.CompareTo(a.Far));
-            points.Clear(); colors.Clear(); uvs.Clear(); corners.Clear();
-            for (int i = 0; i < all.Count; i++)
+            int many = all.Count;
+            if (keys.Length < many)
             {
-                var p = all[i];
-                int n = points.Count;
-                points.Add(p.At - p.Right - p.Up); points.Add(p.At - p.Right + p.Up); points.Add(p.At + p.Right + p.Up); points.Add(p.At + p.Right - p.Up);
-                for (int k = 0; k < 4; k++) { colors.Add(p.Color); uvs.Add(new Vector4(k > 1 ? 1f : 0f, k == 1 || k == 2 ? 1f : 0f, p.Kind, p.Number)); }
-                corners.Add(n); corners.Add(n + 1); corners.Add(n + 2); corners.Add(n); corners.Add(n + 2); corners.Add(n + 3);
+                int room = Mathf.NextPowerOfTwo(Mathf.Max(256, many));
+                keys = new float[room]; order = new int[room];
+                points = new Vector3[room * 4]; colors = new Color[room * 4]; uvs = new Vector4[room * 4]; corners = new int[room * 6];
+            }
+            // The far ones first. Marks on the ground stay in the order in which they came.
+            for (int i = 0; i < many; i++) { float far = all[i].Far; keys[i] = far >= 1e9f ? i * 128f - 1e9f : -far; order[i] = i; }
+            System.Array.Sort(keys, order, 0, many);
+            for (int i = 0, n = 0, t = 0; i < many; i++, n += 4)
+            {
+                var p = all[order[i]];
+                points[n] = p.At - p.Right - p.Up; points[n + 1] = p.At - p.Right + p.Up; points[n + 2] = p.At + p.Right + p.Up; points[n + 3] = p.At + p.Right - p.Up;
+                colors[n] = colors[n + 1] = colors[n + 2] = colors[n + 3] = p.Color;
+                uvs[n] = new Vector4(0f, 0f, p.Kind, p.Number); uvs[n + 1] = new Vector4(0f, 1f, p.Kind, p.Number); uvs[n + 2] = new Vector4(1f, 1f, p.Kind, p.Number); uvs[n + 3] = new Vector4(1f, 0f, p.Kind, p.Number);
+                corners[t++] = n; corners[t++] = n + 1; corners[t++] = n + 2; corners[t++] = n; corners[t++] = n + 2; corners[t++] = n + 3;
             }
             mesh.Clear();
-            if (points.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
-            mesh.SetVertices(points);
-            mesh.SetColors(colors);
-            mesh.SetUVs(0, uvs);
-            mesh.SetTriangles(corners, 0, false);
+            if (many * 4 > 65000) mesh.indexFormat = IndexFormat.UInt32;
+            mesh.SetVertices(points, 0, many * 4);
+            mesh.SetColors(colors, 0, many * 4);
+            mesh.SetUVs(0, uvs, 0, many * 4);
+            mesh.SetTriangles(corners, 0, many * 6, 0, false);
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 20000f);
             Graphics.RenderMesh(new RenderParams(mat) { camera = cam, layer = cam.gameObject.layer, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, worldBounds = mesh.bounds }, mesh, 0, Matrix4x4.identity);
         }

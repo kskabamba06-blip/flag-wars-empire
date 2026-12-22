@@ -28,6 +28,12 @@ namespace Wars
         /// <summary>Turns a model (y is up) so that it stands on the map.</summary>
         public static readonly Quaternion Stand = Quaternion.Euler(-90f, 0f, 0f);
 
+        /// <summary>How far the player turned the map, in degrees. 0 = north is up.</summary>
+        public static float Yaw { get; set; }
+        /// <summary>How much more (or less) the player lets the camera lean than it does by itself.</summary>
+        public static float Tilt { get; set; }
+        public const float MostYaw = 75f, MostLean = 62f;
+
         public static float LeanFor(float size) => Mathf.Lerp(50f, 7f, Mathf.Pow(Mathf.InverseLerp(3f, 90f, size), 0.62f));
 
         /// <summary>Puts the camera of the map in its place. cam.orthographicSize keeps the size in 3D too, because many screens ask for it.</summary>
@@ -47,14 +53,14 @@ namespace Wars
             }
             else
             {
-                Lean = LeanFor(size);
+                Lean = Mathf.Clamp(LeanFor(size) + Tilt, 0f, MostLean);
                 Lift = Mathf.Clamp(size * 0.3f, 0.6f, 6f);
                 Distance = size / Mathf.Tan(Fov * 0.5f * Mathf.Deg2Rad);
                 cam.fieldOfView = Fov;
-                var turn = Quaternion.Euler(-Lean, 0f, 0f);
+                var turn = Quaternion.Euler(0f, 0f, Yaw) * Quaternion.Euler(-Lean, 0f, 0f);
                 cam.transform.SetPositionAndRotation(new Vector3(centre.x, centre.y, 0f) - turn * Vector3.forward * Distance, turn);
                 cam.nearClipPlane = Distance * 0.12f;
-                cam.farClipPlane = Distance * 6f + 40f;
+                cam.farClipPlane = Distance * 8f + 40f;
             }
             view = cam.projectionMatrix * cam.worldToCameraMatrix;
             Shader.SetGlobalVector(EyeId, new Vector4(Distance, Lean / 50f, On ? 1f : 0f, size));
@@ -138,8 +144,9 @@ namespace Wars
         public static Rect Seen(Camera cam)
         {
             Vector2 a = Flat(cam, Vector2.zero), b = Flat(cam, new Vector2(Screen.width, 0f)), c = Flat(cam, new Vector2(0f, Screen.height)), d = Flat(cam, new Vector2(Screen.width, Screen.height));
-            float low = Mathf.Min(a.y, b.y) - Lift, high = Mathf.Max(c.y, d.y);
-            return Rect.MinMaxRect(Mathf.Min(a.x, c.x), low, Mathf.Max(b.x, d.x), high);
+            float Least(float p, float q, float r, float s) => Mathf.Min(Mathf.Min(p, q), Mathf.Min(r, s));
+            float Most(float p, float q, float r, float s) => Mathf.Max(Mathf.Max(p, q), Mathf.Max(r, s));
+            return Rect.MinMaxRect(Least(a.x, b.x, c.x, d.x), Least(a.y, b.y, c.y, d.y) - Lift, Most(a.x, b.x, c.x, d.x), Most(a.y, b.y, c.y, d.y));
         }
     }
 }
