@@ -38,6 +38,16 @@
   .btn:hover { filter: brightness(1.12); }
   .btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
   .small { color: var(--muted); font-size: 15px; }
+  .games { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 760px; margin: 0 auto 18px; }
+  .game { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: clamp(150px, 27vw, 230px); padding: 14px 18px; overflow: hidden; border: 2px solid var(--line); border-radius: 16px; background: linear-gradient(rgba(5,13,28,0) 15%, rgba(5,13,28,.92) 68%), var(--shot) center/cover; color: var(--text); font: inherit; text-align: start; cursor: pointer; transition: transform .15s, border-color .15s; }
+  .game:hover { transform: translateY(-3px); border-color: var(--accent); }
+  .game:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  .game b { font-size: clamp(22px, 4.4vw, 32px); line-height: 1.15; }
+  .game span { color: #d3dcf0; font-size: clamp(13px, 1.8vw, 15px); line-height: 1.35; }
+  .game i { position: absolute; top: 12px; inset-inline-end: 12px; padding: 2px 12px; border-radius: 20px; background: var(--accent); font-style: normal; font-weight: 700; font-size: 14px; }
+  @media (max-width: 560px) { .games { grid-template-columns: 1fr; gap: 12px; } .game { min-height: 148px; } }
+  @media (prefers-reduced-motion: reduce) { .game { transition: none; } }
+  @media (max-height: 520px) and (orientation: landscape) { .hero { padding: 22px 20px 14px; } .hero p { margin: 10px auto 14px; font-size: 16px; } h1 { font-size: 40px; } .game { min-height: 128px; padding: 10px 14px; } .game b { font-size: 24px; } }
   h2 { margin: 56px 0 14px; font-size: 28px; line-height: 1.2; }
   .years { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; margin: 0; list-style: none; }
   .years li { flex: 1 1 210px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
@@ -75,14 +85,22 @@
   <header class="hero">
     <h1>FLAG WARS<span>EMPIRE</span></h1>
     <p>Pick a year, pick a country, and try to rule the world before your allies betray you.</p>
-    <div class="buttons">
-      <button class="btn main" id="play">Play free</button>
-      <button class="btn" id="install">Install the app</button>
-      <a class="btn" href="https://github.com/kskabamba06-blip/flag-wars-empire/releases/latest">Download for Windows</a>
+    <div class="games">
+      <button class="game" id="play3" type="button" style="--shot:url(town3d.jpg)"><i>New</i><b>Play in 3D</b><span id="size3">Mountains, cities and armies stand up. For computers and newer phones. 46 MB</span></button>
+      <button class="game" id="play2" type="button" style="--shot:url(war.jpg)"><b>Play in 2D</b><span id="size2">The classic game. Lighter for phones. 45 MB</span></button>
     </div>
-    <p class="small" id="size">No account needed. The first start downloads about 45 MB, so use Wi-Fi. After that you can also play without internet.</p>
+    <div class="buttons">
+      <button class="btn" id="install">Install the app</button>
+      <a class="btn" href="https://github.com/kskabamba06-blip/flag-wars-empire/releases/tag/v3.0">3D for Windows</a>
+      <a class="btn" href="https://github.com/kskabamba06-blip/flag-wars-empire/releases/tag/v2.1">2D for Windows</a>
+    </div>
+    <p class="small">Free, and no account needed. Use Wi-Fi for the first start. After that you can also play without internet. Both games share your saved countries.</p>
   </header>
   <main>
+    <h2>New: the whole game in 3D</h2>
+    <p>Mountains stand up, ships and planes cross the map, and armies fight with real tanks, or with swords and horses in the old years. In From Zero you walk through your own 3D town, from a few tents around a fire to tall towers at night. Do you like the old look more? The 2D game stays here too.</p>
+    <figure><img src="war3d.jpg" width="1280" height="720" alt="A war on the 3D map: tanks and soldiers with flags fight between mountains"></figure>
+    <figure><img src="town3d.jpg" width="1280" height="720" loading="lazy" alt="A 3D town built from zero, with houses, a palace, cars and people"></figure>
     <h2>Choose your year</h2>
     <ul class="years">
       <li><b>1683</b>The Ottoman Empire</li><li><b>1812</b>Napoleon's wars</li><li><b>1914</b>World War 1</li><li><b>1939</b>World War 2 begins</li>
@@ -121,7 +139,7 @@
     <h2>Controls</h2>
     <div class="cols">
       <div><h3>Phone or tablet</h3><p>Turn it sideways. Tap to choose, drag to move the map, and use two fingers to zoom.</p></div>
-      <div><h3>Computer</h3><p>Click to choose, drag to move the map, and scroll to zoom.</p></div>
+      <div><h3>Computer</h3><p>Click to choose, drag to move the map, and scroll to zoom. In your 3D town, hold the right mouse button to look around.</p></div>
     </div>
   </main>
   <footer class="small">Your game is saved only in this browser. Earth, mountains and city lights: NASA Earth Observatory and GEBCO. Map data: Natural Earth. Flags: Flagpedia. <a href="https://github.com/kskabamba06-blip/flag-wars-empire">Code on GitHub</a></footer>
@@ -130,10 +148,10 @@
 <div id="game">
   <canvas id="unity-canvas" tabindex="-1"></canvas>
   <div id="turn">Turn your phone sideways to play</div>
-  <div id="loading"><strong>Flag Wars: Empire</strong><div id="track"><div id="bar"></div></div><p id="note" role="status">Downloading the game</p></div>
+  <div id="loading"><strong id="title">Flag Wars: Empire</strong><div id="track"><div id="bar"></div></div><p id="note" role="status">Downloading the game</p></div>
 </div>
 <script>
-  const $ = id => document.getElementById(id), DIR = 'game-2.1/', FILES = {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 7913936]], "framework": [["framework.js.unityweb", 90708]], "code": [["code.wasm.unityweb", 12977033]]};
+  const $ = id => document.getElementById(id), GAMES = {"2": {"name": "2D", "dir": "game-2.1/", "version": "2.1", "files": {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 7913936]], "framework": [["framework.js.unityweb", 90708]], "code": [["code.wasm.unityweb", 12977033]]}}, "3": {"name": "3D", "dir": "game-3.0/", "version": "3.0", "files": {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 8671124]], "framework": [["framework.js.unityweb", 91122]], "code": [["code.wasm.unityweb", 13177314]]}}};
   const canvas = $('unity-canvas'), note = $('note');
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // the right button drags the map
   const keeper = new Promise(ok => { // the helper that keeps the game on this device; never wait long for it
@@ -145,13 +163,13 @@
   });
 
   // Is the whole game already here? Then it also starts without internet.
-  async function kept() {
+  async function kept(game) {
     if (!('caches' in window)) return false;
-    for (const name of ['loader.js', ...Object.values(FILES).flat().map(f => f[0])])
-      if (!await caches.match(DIR + name)) return false;
+    for (const name of ['loader.js', ...Object.values(game.files).flat().map(f => f[0])])
+      if (!await caches.match(game.dir + name)) return false;
     return true;
   }
-  kept().then(yes => { if (yes) $('size').textContent = 'The game is saved on this device, so you can also play without internet.'; }).catch(() => {});
+  for (const n of [2, 3]) kept(GAMES[n]).then(yes => { if (yes) $('size' + n).textContent = 'Saved on this device. You can also play it without internet.'; }).catch(() => {});
 
   // No music from a page you are not looking at.
   const players = [], Audio0 = window.AudioContext || window.webkitAudioContext;
@@ -204,8 +222,7 @@
     } catch (e) { showSteps(); }
   };
 
-  const total = Object.values(FILES).flat().reduce((a, f) => a + f[1], 0);
-  let done = 0;
+  let done = 0, total = 1, DIR = '';
   async function get(list) { // the big file comes in parts, joined here
     const pieces = [];
     for (const [name] of list) {
@@ -225,9 +242,13 @@
   const link = (pieces, type) => URL.createObjectURL(new Blob(pieces, { type }));
 
   let started = false;
-  async function play() {
+  async function play(game) {
     if (started) return;
     started = true;
+    DIR = game.dir;
+    const FILES = game.files;
+    total = Object.values(FILES).flat().reduce((a, f) => a + f[1], 0);
+    $('title').textContent = 'Flag Wars: Empire ' + game.name;
     document.body.classList.add('playing');
     try {
       if (matchMedia('(pointer: coarse)').matches) {
@@ -240,7 +261,7 @@
       note.textContent = 'Starting';
       await createUnityInstance(canvas, {
         dataUrl: link(data), frameworkUrl: link(framework, 'text/javascript'), codeUrl: link(code), streamingAssetsUrl: 'StreamingAssets',
-        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: '2.1',
+        companyName: 'Flag Wars Empire', productName: 'Flag Wars Empire', productVersion: game.version,
         autoSyncPersistentDataPath: true, cacheControl: () => 'no-store', devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       }, p => { $('bar').style.width = 90 + 10 * p + '%'; });
       $('loading').remove();
@@ -249,7 +270,8 @@
       note.textContent = done < total ? 'The download stopped. Check your internet and open the page again.' : 'The game could not start on this device. Try it on a computer.';
     }
   }
-  $('play').onclick = play;
+  $('play2').onclick = () => play(GAMES[2]);
+  $('play3').onclick = () => play(GAMES[3]);
 </script>
 </body>
 </html>
