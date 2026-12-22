@@ -9,7 +9,8 @@ Shader "Wars/MapText"
     SubShader
     {
         Tags { "Queue" = "Transparent" "RenderType" = "Transparent" "IgnoreProjector" = "True" }
-        Cull Off ZWrite Off Blend SrcAlpha OneMinusSrcAlpha
+        Cull Off ZWrite Off ZTest Always Blend SrcAlpha OneMinusSrcAlpha
+        Stencil { Ref 1 Comp NotEqual }
         Pass
         {
             CGPROGRAM
@@ -29,6 +30,7 @@ Shader "Wars/MapText"
                 v2f o;
                 float front;
                 float3 p = WarsProject(vertex.xy, front);
+                if (_WarsGlobe < 0.5) p.z = -tex2Dlod(_WarsInfo, float4(vertex.xy / float2(360, 180) + 0.5, 0, 5.5)).r * _WarsLift.x; // letters follow only the soft form of the land
                 o.pos = UnityObjectToClipPos(float4(p, 1));
                 o.uv = uv;
                 float tall = size.x * _PixelsPerDegree; // pixels

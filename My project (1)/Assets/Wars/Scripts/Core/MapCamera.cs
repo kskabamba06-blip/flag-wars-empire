@@ -8,6 +8,7 @@ namespace Wars
     /// In the map editor the left button drags too, and on the globe dragging turns the world.
     /// </summary>
     [RequireComponent(typeof(Camera))]
+    [DefaultExecutionOrder(-40)] // before everything that is drawn on the map
     public class MapCamera : MonoBehaviour
     {
         public static readonly Color SeaColor = new Color(0.72f, 0.87f, 0.97f);
@@ -33,11 +34,9 @@ namespace Wars
         private void Awake()
         {
             cam = GetComponent<Camera>();
-            cam.orthographic = true;
-            cam.orthographicSize = startZoom;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = SeaColor;
-            transform.position = new Vector3(startPosition.x, startPosition.y, -10f);
+            Map3D.Place(cam, startPosition, startZoom, false);
         }
 
         private void Start()
@@ -65,8 +64,7 @@ namespace Wars
             bool globe = view != null && view.Globe;
             if (globe) view.GlobeCentre = lonLat;
             Vector2 p = globe ? Vector2.zero : lonLat;
-            transform.position = new Vector3(p.x, p.y, -10f);
-            cam.orthographicSize = Mathf.Clamp(zoom, minZoom, maxZoom);
+            Map3D.Place(cam, p, Mathf.Clamp(zoom, minZoom, maxZoom), globe);
         }
 
         private void LateUpdate()
@@ -88,7 +86,11 @@ namespace Wars
             if (!GameInput.ClickHeld) leftHeld = false;
 
             if (GameInput.DragHeld || (leftHeld && LeftDragged))
-                pan -= GameInput.PointerDelta * (2f * size / Mathf.Max(1, Screen.height));
+            {
+                Vector2 moved = GameInput.PointerDelta;
+                if (Map3D.On) pan += Map3D.Flat(cam, pointer - moved) - Map3D.Flat(cam, pointer); // the ground stays under the finger
+                else pan -= moved * (2f * size / Mathf.Max(1, Screen.height));
+            }
 
             float scroll = blocked ? 0f : GameInput.Scroll;
             if (GameInput.ByTouch) leftHeld &= !GameInput.DragHeld; // two fingers took over
@@ -97,8 +99,7 @@ namespace Wars
 
             if (view != null && view.Globe)
             {
-                cam.orthographicSize = newSize;
-                transform.position = new Vector3(0f, 0f, -10f);
+                Map3D.Place(cam, Vector2.zero, newSize, true);
                 Vector2 turn = pan / MapEditorView.GlobeRadius * Mathf.Rad2Deg;
                 turn.x /= Mathf.Max(0.2f, Mathf.Cos(view.GlobeCentre.y * Mathf.Deg2Rad));
                 Vector2 c = view.GlobeCentre + turn;
@@ -106,21 +107,20 @@ namespace Wars
                 return;
             }
 
-            Vector3 pos = transform.position + (Vector3)pan;
+            Vector2 pos = Map3D.Centre + pan;
             if (zooming)
             {
                 // Zoom toward the cursor.
-                Vector3 before = cam.ScreenToWorldPoint(pointer);
-                cam.orthographicSize = newSize;
-                pos += before - cam.ScreenToWorldPoint(pointer);
+                Vector2 before = Map3D.Flat(cam, pointer);
+                Map3D.Place(cam, Map3D.Centre, newSize, false);
+                pos += before - Map3D.Flat(cam, pointer);
             }
 
             // Keep the map on screen.
             Rect bounds = map != null ? map.WorldBounds : new Rect(-180f, -60f, 360f, 145f);
             pos.x = Mathf.Clamp(pos.x, bounds.xMin, bounds.xMax);
             pos.y = Mathf.Clamp(pos.y, Mathf.Min(bounds.yMin, South), bounds.yMax);
-            pos.z = -10f;
-            transform.position = pos;
+            Map3D.Place(cam, pos, newSize, false);
 
             // Borders get thinner as you zoom in so they stay crisp.
             if (map != null && !Mathf.Approximately(newSize, lastZoom))

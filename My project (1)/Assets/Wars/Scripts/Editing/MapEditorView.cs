@@ -31,7 +31,10 @@ namespace Wars
 
         private EditableMap map;
         private Material material;
-        private Mesh grid;
+        private Mesh grid, near; // the whole world for the globe, and a fine net that goes with the camera of the flat map
+        private MeshFilter landMesh;
+        private int netWide, netHigh;
+        private static readonly int NetId = Shader.PropertyToID("_Net");
         private MapRivers rivers;
         private Texture2D owners, regions, looks, places, piece;
         private Texture2DArray flags;
@@ -57,7 +60,9 @@ namespace Wars
             grid = EarthBackdrop.MakeGrid();
             var go = new GameObject("Land");
             go.transform.SetParent(transform, false);
-            go.AddComponent<MeshFilter>().sharedMesh = grid;
+            landMesh = go.AddComponent<MeshFilter>();
+            landMesh.sharedMesh = grid;
+            near = MakeNet();
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = material;
             r.shadowCastingMode = ShadowCastingMode.Off;
@@ -94,9 +99,49 @@ namespace Wars
             float perDegree = Screen.height / (2f * cam.orthographicSize) * (Globe ? GlobeRadius * Mathf.Deg2Rad : 1f);
             material.SetFloat("_Pixel", 1f / (perDegree * LandGrid.Cell));
             material.SetVector("_Wash", FlagMap ? new Vector4(0.8f, 0.52f) : new Vector4(0.58f, 0.4f));
+            LayNet(cam);
             rivers.Fit(perDegree, ShowRivers);
             // Province lines only show once there is room for them.
             material.SetFloat("_Provinces", ShowProvinces && map.HasProvinces ? Mathf.Clamp01((perDegree - 14f) / 30f) * 0.4f : 0f);
+        }
+
+        // ---------- The land in 3D ----------
+
+        private Mesh MakeNet()
+        {
+            netWide = Stage3D.Strong ? 320 : 180;
+            netHigh = Stage3D.Strong ? 200 : 112;
+            var points = new Vector3[(netWide + 1) * (netHigh + 1)];
+            var corners = new int[netWide * netHigh * 6];
+            for (int y = 0, i = 0, t = 0; y <= netHigh; y++)
+                for (int x = 0; x <= netWide; x++, i++)
+                {
+                    points[i] = new Vector3(x, y, 0f);
+                    if (x == netWide || y == netHigh) continue;
+                    corners[t++] = i; corners[t++] = i + netWide + 1; corners[t++] = i + netWide + 2;
+                    corners[t++] = i; corners[t++] = i + netWide + 2; corners[t++] = i + 1;
+                }
+            var m = new Mesh { name = "Net", hideFlags = HideFlags.DontSave, vertices = points };
+            m.triangles = corners;
+            m.bounds = Everywhere;
+            return m;
+        }
+
+        // The net lies over the part of the map that you see. Its corners stay on the same places of the world, so the mountains don't shake.
+        private void LayNet(Camera cam)
+        {
+            landMesh.sharedMesh = Globe ? grid : near;
+            var info = Shader.GetGlobalTexture("_WarsInfo");
+            int width = info != null ? info.width : 2048;
+            if (Globe) { material.SetVector(NetId, Vector4.zero); Map3D.TellShaders(2f, width); return; }
+            Rect seen = Map3D.Seen(cam);
+            float x0 = Mathf.Max(-180f, seen.xMin), x1 = Mathf.Min(180f, seen.xMax), y0 = Mathf.Max(-90f, seen.yMin), y1 = Mathf.Min(90f, seen.yMax);
+            float step = Mathf.Max((x1 - x0) / (netWide - 2), (y1 - y0) / (netHigh - 2), 0.01f);
+            step = 360f / 32768f * Mathf.Pow(2f, Mathf.Ceil(Mathf.Log(step / (360f / 32768f), 2f) * 2f) / 2f);
+            x0 = Mathf.Floor((x0 + 180f) / step) * step - 180f;
+            y0 = Mathf.Floor((y0 + 90f) / step) * step - 90f;
+            material.SetVector(NetId, new Vector4(x0, y0, step, 1f));
+            Map3D.TellShaders(step, width);
         }
 
         private void ApplyGlobe()
@@ -507,7 +552,7 @@ namespace Wars
 
         private void OnDestroy()
         {
-            foreach (var o in new Object[] { owners, regions, looks, places, piece, flags, flagReader, material, grid })
+            foreach (var o in new Object[] { owners, regions, looks, places, piece, flags, flagReader, material, grid, near })
                 if (o != null) Destroy(o);
             if (flagBrush == null) return;
             flagBrush.Release();

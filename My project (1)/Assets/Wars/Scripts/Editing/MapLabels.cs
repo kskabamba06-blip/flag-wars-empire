@@ -30,6 +30,9 @@ namespace Wars
 
         public MapLabels(IMapScreen owner) => editor = owner;
 
+        /// <summary>The year that the map shows.</summary>
+        public int Year => editor.Map.Year;
+
         public void Clear()
         {
             foreach (var b in balls.Values)
@@ -72,26 +75,34 @@ namespace Wars
                 Ui.MapName.fontSize = letters;
                 if (widthsFor != Lang.Version) { widths.Clear(); widthsFor = Lang.Version; }
                 if (!widths.TryGetValue(name, out float wide)) widths[name] = wide = Ui.Size(Ui.MapName, name).x + 6f;
-                var r = new Rect(p.x - wide / 2f, p.y + dot * 0.5f, wide, letters + 6f);
-                var whole = new Rect(r.x, p.y - dot, wide, r.yMax - p.y + dot);
+                bool solid = MapStage.On && pixels > from * 1.15f; // from closer by it is a little 3D city
+                float big = solid ? (c.Size == 3 ? 46f : c.Size == 2 ? 35f : 26f) * Mathf.Lerp(0.62f, 1f, Mathf.InverseLerp(from, from * 2.6f, pixels)) * Mathf.Lerp(1f, 1.9f, Mathf.InverseLerp(50f, 220f, pixels)) : 0f;
+                var r = new Rect(p.x - wide / 2f, p.y + Mathf.Max(dot * 0.5f, big * 0.3f), wide, letters + 6f);
+                var whole = new Rect(r.x, p.y - Mathf.Max(dot, big * 0.35f), wide, r.yMax - p.y + Mathf.Max(dot, big * 0.35f));
                 bool named = ShowNames && pixels > 22f;
                 if (!named) whole = new Rect(p.x - dot, p.y - dot, dot * 2f, dot * 2f); // from far away only a dot
                 if (IsTaken(whole)) continue;
                 taken.Add(whole);
-                Ui.Icon(new Rect(p.x - dot * 0.5f - 2f, p.y - dot * 0.5f - 2f, dot + 4f, dot + 4f), "dot", new Color(0.02f, 0.03f, 0.05f, 0.9f * clear));
-                Ui.Icon(new Rect(p.x - dot * 0.5f, p.y - dot * 0.5f, dot, dot), "dot", c.Size == 3 ? new Color(1f, 0.86f, 0.42f, clear) : new Color(1f, 1f, 1f, clear));
+                if (solid) MapStage.AddCity(c, citiesOf, big);
+                if (!solid) Ui.Icon(new Rect(p.x - dot * 0.5f - 2f, p.y - dot * 0.5f - 2f, dot + 4f, dot + 4f), "dot", new Color(0.02f, 0.03f, 0.05f, 0.9f * clear));
+                if (!solid) Ui.Icon(new Rect(p.x - dot * 0.5f, p.y - dot * 0.5f, dot, dot), "dot", c.Size == 3 ? new Color(1f, 0.86f, 0.42f, clear) : new Color(1f, 1f, 1f, clear));
                 if (named) Ui.MapText(r, name, letters, clear);
             }
         }
 
         private void DrawProvinceNames(Camera cam, float pixels)
         {
+            Rect seen = Map3D.On ? Map3D.Seen(cam) : new Rect(-400f, -400f, 800f, 800f);
+            int left = Application.isMobilePlatform ? 45 : 110; // every name costs time
             foreach (var region in editor.Map.Regions)
             {
                 float width = region.Bounds.width * pixels;
-                if (width < 70f || region.Owner.Regions.Count < 2 || editor.View.Names.IsQuiet(region.Owner) || !OnScreen(cam, region.Center, out Vector2 p)) continue;
+                if (width < 84f || !seen.Contains(region.Center) || region.Owner.Regions.Count < 2 || editor.View.Names.IsQuiet(region.Owner) || !OnScreen(cam, region.Center, out Vector2 p)) continue;
+                if (left-- <= 0) break;
                 Ui.MapName.fontSize = 12;
-                var size = Ui.Size(Ui.MapName, region.Name);
+                if (widthsFor != Lang.Version) { widths.Clear(); widthsFor = Lang.Version; }
+                if (!widths.TryGetValue(region.Name, out float long1)) widths[region.Name] = long1 = Ui.Size(Ui.MapName, region.Name).x;
+                var size = new Vector2(long1, 18f);
                 var r = new Rect(p.x - size.x / 2f, p.y - size.y / 2f, size.x, size.y);
                 if (size.x > width * 1.2f || IsTaken(r)) continue;
                 taken.Add(r);
@@ -114,7 +125,7 @@ namespace Wars
                 var r = new Rect(p.x - h * 0.75f, p.y - h / 2f, h * 1.5f, h);
                 if (!always && IsTaken(r)) return;
                 taken.Add(r);
-                if (BallFlags) DrawBall(p, h, flag, n);
+                if (BallFlags) DrawBall(p, h, flag, n, spot);
                 else Ui.Flag(p, h, flag);
             }
 
@@ -134,13 +145,11 @@ namespace Wars
         }
 
         /// <summary>Where a longitude and latitude is on the screen, in the units of Ui. False when it can't be seen.</summary>
-        public bool OnScreen(Camera cam, Vector2 lonLat, out Vector2 gui)
+        public bool OnScreen(Camera cam, Vector2 lonLat, out Vector2 gui, float above = 0f)
         {
             gui = Vector2.zero;
             if (!editor.View.Project(lonLat, out Vector2 world)) return false;
-            Vector2 middle = cam.transform.position; // quicker than asking the camera, and there are hundreds of these
-            float scale = Screen.height / (2f * cam.orthographicSize);
-            var s = new Vector2(Screen.width / 2f + (world.x - middle.x) * scale, Screen.height / 2f + (world.y - middle.y) * scale);
+            if (!Map3D.Pixel(Map3D.At(world, above), out Vector2 s)) return false;
             gui = new Vector2(s.x / Ui.Scale, (Screen.height - s.y) / Ui.Scale);
             return gui.x > -60f && gui.y > 0f && gui.x < Ui.Width + 60f && gui.y < Ui.Height + 40f;
         }
@@ -188,7 +197,7 @@ namespace Wars
 
         // Every ball is alive: it bobs and squashes, leans a little, blinks, looks at the mouse,
         // wobbles when the mouse touches it and jumps for joy when its country is picked.
-        private void DrawBall(Vector2 centre, float size, Texture2D flag, MapNation n)
+        private void DrawBall(Vector2 centre, float size, Texture2D flag, MapNation n, Vector2 at3)
         {
             if (!balls.TryGetValue(flag, out var ball) || ball == null) balls[flag] = ball = MakeBall(flag);
             if (eyeWhite == null) eyeWhite = MakeEye();
@@ -208,6 +217,14 @@ namespace Wars
             float lean = Mathf.Sin(t * 1.3f + ph * 1.7f) * 5f;
             if (touched) lean += Mathf.Sin(t * 18f) * 12f;
 
+            if (MapStage.On)
+            {
+                Vector2 to = mouse - centre;
+                to = to.sqrMagnitude > 1f ? to.normalized * Mathf.Min(1f, to.magnitude / (size * 3f)) : Vector2.zero;
+                float round = 3.2f + (ph % 1f) * 3f, blink = (t + ph * 3f) % round;
+                MapStage.AddBall(flag, at3, size, lift, squash, lean, picked || blink >= 0.16f ? 1f : Mathf.Abs(blink / 0.08f - 1f), to, picked);
+                return;
+            }
             // a soft shadow stays on the ground
             float sw = size * (0.75f - lift / size * 0.4f);
             var old = GUI.color;

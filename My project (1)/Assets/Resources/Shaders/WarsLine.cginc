@@ -18,6 +18,15 @@ LineV2f vert (float4 vertex : POSITION, float2 other : TEXCOORD0, float2 side : 
     float2 along = (b.xy / b.w - a.xy / a.w) * _ScreenParams.xy * 0.5; // pixels
     float len = length(along);
     along = len > 1e-4 ? along / len : float2(1, 0);
+    // Lines lie on the land: they are pulled a little towards the camera, so no hill between their two ends hides them.
+    if (_WarsGlobe < 0.5)
+    {
+        float3 at = WarsProject(vertex.xy, otherFront);
+        at += normalize(_WorldSpaceCameraPos - at) * _WarsEye.x * 0.02;
+        float4 closer = mul(UNITY_MATRIX_VP, float4(at, 1));
+        a.z = closer.z / closer.w * a.w;
+        len = b.w > 0.001 && a.w > 0.001 ? len : 0;
+    }
     float halfWidth = _Pixels * 0.5 + 1; // one extra pixel for smooth edges
     float2 push = float2(-along.y, along.x) * side.x * side.y - along;
     a.xy += push * halfWidth * 2 / _ScreenParams.xy * a.w;

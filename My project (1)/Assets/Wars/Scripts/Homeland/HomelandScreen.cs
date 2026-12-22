@@ -24,7 +24,7 @@ namespace Wars
         private readonly int[] flagColors = { 9, 0, 7, 4 };
         private bool village = true, tankPage, armyTab;
         private static readonly string[] HomeLevels = { "Easy", "Normal", "Hard", "Impossible" };
-        private VillageView villageView;
+        private Town3D villageView; // the town in 3D
         private Homeland viewOf;
         private string pickA, pickB, mixText, digText, armyText, peaceText;
         private Thing mixMade;
@@ -49,9 +49,6 @@ namespace Wars
                 Ui.Round(box, over ? new Color(0.2f, 0.45f, 1f, 0.16f) : new Color(0.1f, 0.2f, 0.5f, 0.06f));
                 var picture = new Rect(box.x + 14f, box.y + 14f, wide - 28f, 150f);
                 GUI.DrawTexture(picture, LandPicture(l), ScaleMode.ScaleAndCrop);
-                string plant = l.Id == "byrd" ? "pine" : l.Id == "siga" ? "tree" : "palm";
-                for (int k = 0; k < (l.Id == "siga" ? 6 : 2); k++) GUI.DrawTexture(new Rect(picture.x + 20f + k * 52f, picture.y + 62f + k % 2 * 14f, 66f, 66f), VillageArt.Get(plant));
-                GUI.DrawTexture(new Rect(picture.xMax - 96f, picture.y + 70f, 70f, 70f), VillageArt.Get(l.Id == "byrd" ? "igloo" : l.Id == "siga" ? "cabin" : "tent"));
                 Ui.Label(new Rect(box.x + 16f, box.y + 174f, wide - 32f, 36f), l.Name, new GUIStyle(Ui.Title) { fontSize = 25 });
                 float y = box.y + 212f;
                 y += Text(box.x + 16f, y, wide - 32f, l.About, Ui.Text);
@@ -72,7 +69,7 @@ namespace Wars
         private readonly Dictionary<string, Texture2D> landPictures = new Dictionary<string, Texture2D>();
         private Texture2D LandPicture(FreeLand l)
         {
-            if (!landPictures.TryGetValue(l.Id, out var t) || t == null) landPictures[l.Id] = t = VillageArt.Ground(l, 0f, 0.3f);
+            if (!landPictures.TryGetValue(l.Id, out var t) || t == null) landPictures[l.Id] = t = Resources.Load<Texture2D>("Lands/" + l.Id); // a photo of its 3D village
             return t;
         }
 
@@ -228,12 +225,19 @@ namespace Wars
 
         private void DrawHome(bool repaint)
         {
-            if (viewOf != Home) { viewOf = Home; villageView = new VillageView(Home); }
+            if (viewOf != Home) { viewOf = Home; villageView?.Destroy(); villageView = new Town3D(Home.Land.Id) { Blocked = TownBlocked }; }
             if (Home.WantsPeaceWindow && Game.Questions.Count == 0) { Home.WantsPeaceWindow = false; window = Window.Peace; }
             if (Home.Fresh != null && Game.Questions.Count == 0 && window == Window.None && Game.Ending == null) { window = Window.Paper; paperPage = 0; }
             var all = new Rect(0f, 0f, Ui.Width, Ui.Height);
-            if (village) { villageView.Flag = Game.Player.Nation.Flag; villageView.Draw(all, Time.unscaledTime, window == Window.None); }
-            else DrawOnMap(repaint);
+            if (village && repaint)
+            {
+                villageView.Plan.Read(Home);
+                villageView.Flag = Game.Player.Nation.Flag;
+                villageView.Want();
+                villageView.Point(Event.current.mousePosition, !TownBlocked());
+                if (window == Window.None) villageView.DrawNames();
+            }
+            if (!village) DrawOnMap(repaint);
             if (!village && repaint) DrawFire();
 
             bool covered = window != Window.None || Game.Questions.Count > 0 || Game.Ending != null;
@@ -245,7 +249,7 @@ namespace Wars
             if (village) DrawLandArrows();
             if (Selected != null && Game.Of(Selected) is Realm gone && gone.Dead) Select(null);
             if (!village && Selected != null && Selected != Game.Player.Nation) DrawHomeCard(Game.Of(Selected));
-            if (village && !covered && Event.current.type == EventType.MouseUp && Event.current.button == 0)
+            if (village && !covered && !villageView.Dragged && Event.current.type == EventType.MouseUp && Event.current.button == 0)
             {
                 bool onPanel = WarSound.Covers(GameInput.PointerScreen);
                 foreach (var p in panels) onPanel |= p.Contains(Event.current.mousePosition);
@@ -274,6 +278,16 @@ namespace Wars
                 case Window.Paper: DrawPaper(); break;
                 case Window.HomeHelp: DrawHomeHelp(); break;
             }
+        }
+
+        // Is the mouse over a window or a button? Then it does not move the town.
+        private bool TownBlocked()
+        {
+            if (!village || window != Window.None || Game == null || Game.Questions.Count > 0 || Game.Ending != null || Watching) return true;
+            Vector2 screen = GameInput.PointerScreen, p = new Vector2(screen.x / Ui.Scale, (Screen.height - screen.y) / Ui.Scale);
+            if (WarSound.Covers(screen)) return true;
+            foreach (var r in panels) if (r.Contains(p)) return true;
+            return false;
         }
 
         private void DrawHomeTop()
@@ -494,6 +508,21 @@ namespace Wars
             }
         }
 
+        // The 3D model of a place at this level.
+        private string PlaceModel(int place, int level)
+        {
+            string look = "/" + Homeland.LookOf(level);
+            switch ((Place)place)
+            {
+                case Place.Houses: return VillageView.HouseLook(Home.Land, Mathf.Max(1, level)) + "/1/1";
+                case Place.Wall: return "watchtower" + look;
+                case Place.TankFactory: return "factory" + look;
+                case Place.Airfield: return "control";
+                case Place.MissileBase: return "missiles" + look;
+                default: return VillageView.PlacePictures[place] + look;
+            }
+        }
+
         private void DrawWork()
         {
             var r = Dialog("Build", 1000f, 690f, true);
@@ -509,8 +538,8 @@ namespace Wars
                 if (i == Homeland.FirstArmy && !armyTab) continue; // the barracks are with the army
                 var row = new Rect(x + k % 2 * 478f, y + k / 2 * 104f, 466f, 96f);
                 Ui.Round(row, new Color(0.1f, 0.2f, 0.5f, 0.05f));
-                string picture = i == 0 ? VillageView.HouseLook(Home.Land, s.Levels[0]) : VillageArt.Look(VillageView.PlacePictures[i], s.Levels[i]);
-                GUI.DrawTexture(new Rect(row.x + 8f, row.y + 10f, 76f, 76f), VillageArt.Get(picture));
+                var solid = Portrait.Of(PlaceModel(i, s.Levels[i]));
+                if (solid != null) GUI.DrawTexture(new Rect(row.x + 4f, row.y + 4f, 88f, 88f), solid);
                 Ui.Label(new Rect(row.x + 94f, row.y + 8f, 230f, 28f), Homeland.PlaceNames[i] + ", level " + s.Levels[i], new GUIStyle(Ui.Title) { fontSize = 18, wordWrap = false });
                 Ui.Label(new Rect(row.x + 94f, row.y + 36f, 230f, 24f), Homeland.PlaceTips[i], new GUIStyle(Ui.Small) { fontSize = 13, wordWrap = false });
                 string why = Home.WhyNotBuild((Place)i);
@@ -774,11 +803,9 @@ namespace Wars
             float x = r.x + 28f, y = r.y + 70f, w = r.width - 56f;
             var picture = new Rect(x, y, w, 210f);
             GUI.DrawTexture(picture, LandPicture(Home.Land), ScaleMode.ScaleAndCrop);
-            float size = 150f + t.Size * 34f;
-            var old = GUI.color;
-            GUI.color = Ui.Exact(VillageView.TankColors[t.Colour]);
-            GUI.DrawTexture(new Rect(picture.center.x - size / 2f, picture.yMax - size * 0.98f, size, size), VillageArt.Get("tank" + Mathf.Clamp(t.Gun, 1, 3) + Mathf.Clamp(t.Armour, 1, 3)));
-            GUI.color = old;
+            Ui.Icon(new Rect(picture.center.x - 230f, picture.yMax - 78f, 460f, 74f), "glow", new Color(0f, 0f, 0f, 0.6f)); // its shadow
+            var solid = Portrait.Live("tank/" + Mathf.Clamp(t.Gun, 1, 3) + "/" + Mathf.Clamp(t.Armour, 1, 3), VillageView.TankColors[t.Colour], Time.unscaledTime * 26f, 0.94f + t.Size * 0.14f);
+            if (solid != null) GUI.DrawTexture(picture, solid, ScaleMode.ScaleAndCrop);
             y += 224f;
             GUI.SetNextControlName("tank");
             t.Name = GUI.TextField(new Rect(x, y, 260f, 44f), t.Name, 14, Ui.Field);
@@ -1003,6 +1030,7 @@ namespace Wars
             string[] lines =
             {
                 "You lead ten people in " + Home.Land.Name + ". Nobody in the world knows " + Game.Player.Name + " yet.",
+                GameInput.ByTouch ? "Drag to move around your town, and use two fingers to come closer. Tap a building to open it." : "Drag to move around your town, and scroll to come closer. Hold the right mouse button to turn. Click a building to open it.",
                 "First they need food and water. Give people jobs in the People window. If the numbers on the left are red, change something fast!",
                 "Build more houses, and more people come. Wood and stone come from your gatherers. The arrows at the sides go to your farms and to your army.",
                 "Mix two things in the Invent window. Sand and fire make glass. What do stone and wood make?",

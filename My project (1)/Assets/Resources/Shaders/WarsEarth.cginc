@@ -3,7 +3,9 @@
 #define WARS_EARTH_INCLUDED
 
 sampler2D _WarsEarth;    // the whole world, longitude across and latitude up
+#ifndef WARS_PROJECTION_INCLUDED
 sampler2D _WarsInfo;     // red = height (1 = 8 km), green = sunlight and shadow on the mountains (half = flat), blue = city lights
+#endif
 sampler2D _WarsLakes;    // the lakes: the shore is at half
 float _WarsBlurry;       // the mip level of the Earth where one pixel is about 2 degrees
 float _WarsPhoto;        // 1 = a satellite photo (land and sea), 0 = painted land with sea depth in alpha

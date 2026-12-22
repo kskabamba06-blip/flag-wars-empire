@@ -137,7 +137,7 @@ namespace Wars
 
         private void OnMapClicked()
         {
-            Vector2 world = cam.ScreenToWorldPoint(GameInput.PointerScreen);
+            Vector2 world = Map3D.Ground(cam, GameInput.PointerScreen);
             bool hit = View.Unproject(world, out Vector2 lonLat);
 
             if (War.Active)
@@ -244,7 +244,7 @@ namespace Wars
         {
             if (!View.Globe)
             {
-                Vector2 centre = cam.transform.position;
+                Vector2 centre = Map3D.Centre;
                 View.SetGlobe(true);
                 mapCamera.LookAt(centre, 88f);
             }

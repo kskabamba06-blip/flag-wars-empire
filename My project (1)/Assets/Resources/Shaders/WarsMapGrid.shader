@@ -11,16 +11,18 @@ Shader "Wars/MapGrid"
     SubShader
     {
         Tags { "Queue" = "Transparent" "RenderType" = "Transparent" "IgnoreProjector" = "True" }
-        Cull Off ZWrite Off Blend SrcAlpha OneMinusSrcAlpha
+        Cull Off ZWrite On Blend SrcAlpha OneMinusSrcAlpha
         Pass
         {
             CGPROGRAM
             #pragma target 3.5 // low enough for web browsers and phones
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS
             #include "UnityCG.cginc"
             #include "WarsProjection.cginc"
             #include "WarsEarth.cginc"
+            #include "WarsShadow.cginc"
 
             Texture2D<float4> _Owners, _Regions;
             Texture2D<float4> _Nations; // per country: box (middle x, y, width, height) | colour, flag + 1 | brighten | more boxes
@@ -31,16 +33,19 @@ Shader "Wars/MapGrid"
             float4 _Wash; // how strong the flags and colours are over the real ground: x = from far away, y = up close
             #define CELLS int2(4096, 2048)
 
-            struct v2f { float4 pos : SV_POSITION; float2 lonLat : TEXCOORD0; float3 disc : TEXCOORD1; };
+            float4 _Net; // the net over the flat map: its corner, the size of a step, and 1
+            struct v2f { float4 pos : SV_POSITION; float2 lonLat : TEXCOORD0; float4 disc : TEXCOORD1; float3 world : TEXCOORD2; };
 
             v2f vert (float4 vertex : POSITION)
             {
                 v2f o;
                 float front;
-                float3 p = WarsProject(vertex.xy, front);
+                float2 lonLat = _Net.w > 0.5 ? clamp(_Net.xy + vertex.xy * _Net.z, float2(-180, -90), float2(180, 90)) : vertex.xy;
+                float3 p = WarsProject(lonLat, front);
                 o.pos = UnityObjectToClipPos(float4(p, 1));
-                o.lonLat = vertex.xy;
-                o.disc = float3(p.xy / max(_WarsGlobeTurn.z, 1), front);
+                o.lonLat = lonLat;
+                o.world = p;
+                o.disc = float4(p.xy / max(_WarsGlobeTurn.z, 1), front, _WarsEye.z > 0.5 ? o.pos.w / _WarsEye.x : 1); // w = how much farther away than the middle of the view
                 return o;
             }
 
@@ -147,11 +152,12 @@ Shader "Wars/MapGrid"
             float4 frag (v2f i) : SV_Target
             {
                 clip(i.disc.z);
+                float onePixel = _Pixel * i.disc.w;
                 const float perDegree = CELLS.x / 360.0;
                 float2 cell = (i.lonLat + float2(180, 90)) * perDegree;
                 float2 dx = ddx(i.lonLat), dy = ddy(i.lonLat);
                 float degrees = max(abs(dx.x) + abs(dy.x), abs(dx.y) + abs(dy.y)); // in one pixel
-                bool close = _Pixel < 0.62;
+                bool close = onePixel < 0.62;
 
                 int owner, region = Read(_Regions, cell), other;
                 float4 sum = 0;
@@ -160,12 +166,12 @@ Shader "Wars/MapGrid"
                 {
                     // A little wobble makes straight rows of cells look like rivers and hills made them.
                     float2 wobble = float2(WarsNoise(cell * 0.9) + WarsNoise(cell * 2.1 + 5) * 0.5, WarsNoise(cell * 0.9 + 31) + WarsNoise(cell * 2.1 + 17) * 0.5) - 0.75;
-                    float2 at = cell + wobble * 0.42 * saturate((0.62 - _Pixel) * 4);
+                    float2 at = cell + wobble * 0.42 * saturate((0.62 - onePixel) * 4);
                     Vote(_Owners, at, owner, other, edge);
-                    float half_ = _Pixel * (owner > 0 && other > 0 ? 1.15 : 0.8);
-                    ink = saturate((half_ - edge) / _Pixel + 0.5);
+                    float half_ = onePixel * (owner > 0 && other > 0 ? 1.15 : 0.8);
+                    ink = saturate((half_ - edge) / onePixel + 0.5);
                     int land = owner > 0 ? owner : other;
-                    float cover = land == 0 ? 0 : saturate((owner > 0 ? edge : -edge) / _Pixel + 0.5);
+                    float cover = land == 0 ? 0 : saturate((owner > 0 ? edge : -edge) / onePixel + 0.5);
                     if (owner == 0 || other == 0) ink *= 0.75; // the coast has a softer line
                     sum = float4(land > 0 ? Look(land, region, i.lonLat, dx, dy) : float3(0, 0, 0), max(cover, land > 0 ? ink : 0));
                     clip(sum.a - 0.01);
@@ -174,7 +180,7 @@ Shader "Wars/MapGrid"
                 {
                     // Four looks per pixel make smooth lines when zoomed out.
                     owner = Read(_Owners, cell);
-                    float border = max(0.3, 0.8 * _Pixel);
+                    float border = max(0.3, 0.8 * onePixel);
                     [unroll] for (int k = 0; k < 4; k++)
                     {
                         float2 s = float2(k & 1, k >> 1) * 0.5 - 0.25;
@@ -226,9 +232,9 @@ Shader "Wars/MapGrid"
                         int mine, theirs;
                         float far;
                         Vote(_Regions, cell, mine, theirs, far);
-                        thin = mine > 0 && theirs > 0 ? saturate((0.5 * _Pixel - far) / _Pixel + 0.5) : 0;
+                        thin = mine > 0 && theirs > 0 ? saturate((0.5 * onePixel - far) / onePixel + 0.5) : 0;
                     }
-                    else thin = Differs(_Regions, cell, region, max(0.06, 0.5 * _Pixel)) ? 1 : 0;
+                    else thin = Differs(_Regions, cell, region, max(0.06, 0.5 * onePixel)) ? 1 : 0;
                     c = lerp(c, 0.01, _Provinces * thin * (1 - lake));
                 }
                 c = lerp(c, float3(0.004, 0.004, 0.006), ink * 0.92);
@@ -236,14 +242,15 @@ Shader "Wars/MapGrid"
                 // The selected country or province has a thick gold line inside its edge.
                 if (_SelectedNation > 0.5 && owner == (int)(_SelectedNation + 0.5))
                 {
-                    float wide = max(0.25, 3.2 * _Pixel), slant = wide * 0.7, gold = 0;
+                    float wide = max(0.25, 3.2 * onePixel), slant = wide * 0.7, gold = 0;
                     if (_SelectedRegion > 0.5) gold = region == (int)(_SelectedRegion + 0.5) && Differs(_Regions, cell, region, max(wide, 0.5)) ? 1 : 0;
-                    else if (close && 3.4 * _Pixel < 0.5) gold = saturate((3.4 * _Pixel - edge) / _Pixel + 0.5);
+                    else if (close && 3.4 * onePixel < 0.5) gold = saturate((3.4 * onePixel - edge) / onePixel + 0.5);
                     else gold = Differs(_Owners, cell, owner, wide)
                         || Read(_Owners, cell + slant) != owner || Read(_Owners, cell - slant) != owner
                         || Read(_Owners, cell + float2(slant, -slant)) != owner || Read(_Owners, cell + float2(-slant, slant)) != owner ? 1 : 0;
                     c = lerp(c, float3(0.85, 0.42, 0.04), gold);
                 }
+                c *= 0.5 + 0.5 * WarsSun(i.world);
                 if (_WarsGlobe > 0.5) c = WarsGlobeLight(c, i.disc.xy, i.disc.z, 0, lights, WarsClouds(i.lonLat, i.disc.z));
                 else if (_WarsNight > 0.001) c = WarsDark(c, lights, _WarsNight);
                 return float4(c, saturate(sum.a));

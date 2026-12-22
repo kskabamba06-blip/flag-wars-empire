@@ -10,21 +10,26 @@ namespace Wars
         public static void Draw(LiveWar war, MapLabels labels, Camera cam, Color red, Color blue, bool numbers = true)
         {
             WarSound.Hear(war, labels, cam);
+            bool solid = MapStage.On; // soldiers, tanks, ships and missiles in 3D; here only their flags
+            if (solid) MapStage.AddWar(war, red, blue, labels.Year);
             float perDegree = Screen.height / (2f * cam.orthographicSize) / Ui.Scale;
             float size = Mathf.Clamp(perDegree * 0.55f, 9f, 20f);
             if (numbers) DrawNumbers(war, labels, cam, red, blue, perDegree, size); // first, so the armies are always on top
 
+            if (solid) size *= 0.62f;
             foreach (var u in war.Units)
             {
-                if (!labels.OnScreen(cam, u.At, out Vector2 p)) continue;
+                if (!labels.OnScreen(cam, u.At, out Vector2 p, solid ? MapStage.FlagHigh : 0f)) continue;
                 GUI.color = new Color(1f, 1f, 1f, u.Seen);
                 var flag = FlagLibrary.Get(u.Of.Nation.Flag);
                 var r = new Rect(p.x - size * 0.8f, p.y - size / 2f, size * 1.6f, size);
+                if (solid) { r.x = p.x + 1f; Ui.Fill(new Rect(p.x - 2f, r.y - 2f, 2f, size + 9f), new Color(0.16f, 0.13f, 0.1f, 0.95f)); }
                 Ui.Fill(new Rect(r.x - 2f, r.y - 2f, r.width + 4f, r.height + 4f), Edge(u.Of));
                 if (flag != null) GUI.DrawTexture(r, flag, ScaleMode.StretchToFill);
                 else Ui.Fill(r, u.Of.Nation.Color);
             }
             GUI.color = Color.white;
+            if (solid) return;
 
             foreach (var s in war.Shots) DrawShot(labels, cam, s, perDegree, s.From.Side == 0 ? red : blue, war.Old);
             foreach (var b in war.Blasts)

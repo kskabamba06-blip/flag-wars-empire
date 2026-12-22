@@ -382,7 +382,7 @@ namespace Wars
 
         private void OnMapClicked()
         {
-            Vector2 world = cam.ScreenToWorldPoint(GameInput.PointerScreen);
+            Vector2 world = Map3D.Ground(cam, GameInput.PointerScreen);
             bool hit = View.Unproject(world, out Vector2 lonLat);
             var nation = hit ? Map.NationAt(lonLat) : null;
             if (page == Page.Play && placing is Build what)
@@ -724,6 +724,7 @@ namespace Wars
             {
                 bool mine = Map.NationAt(b.At) == Game.Player.Nation;
                 if (perDegree < (mine ? 7.5f : 42f) || !labels.OnScreen(cam, b.At, out Vector2 p)) continue;
+                if (MapStage.On) { MapStage.AddHouse(b.Kind == Build.Bank ? "market/3" : b.Kind == Build.Base ? "barracks/3" : "clinic/3", b.At, Mathf.Max(size, 17f) * 1.5f); continue; }
                 float s = Mathf.Max(size, 17f);
                 Ui.Icon(new Rect(p.x - s / 2f - 2f, p.y - s / 2f - 2f, s + 4f, s + 4f), "dot", new Color(0f, 0f, 0f, 0.65f));
                 Ui.Icon(new Rect(p.x - s / 2f, p.y - s / 2f, s, s), "dot", mine ? Color.white : new Color(0.86f, 0.87f, 0.9f));

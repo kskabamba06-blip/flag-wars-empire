@@ -13,6 +13,7 @@ namespace Wars
         private MapEditor editor;
         private CampaignScreen history;
         private MapCamera mapCamera;
+        private Town3D city; // a living 3D city behind the menu
 
         private void Start()
         {
@@ -24,12 +25,32 @@ namespace Wars
             Show(Mode.Menu);
         }
 
+        // The camera flies slowly around a big city.
+        private void Update()
+        {
+            if (mode != Mode.Menu) return;
+            if (city == null)
+            {
+                city = new Town3D(new[] { "siga", "tawil", "byrd" }[Random.Range(0, 3)]) { Flag = "draw:h 1E5AA8 FFFFFF F2C230;star 1E5AA8 .5 .5 .2", Blocked = () => true };
+                var p = city.Plan;
+                for (int i = 0; i < p.Levels.Length; i++) p.Levels[i] = 15;
+                p.Green = 7;
+                p.People = 3e6;
+                p.Soldiers = 60000;
+                p.Tank = p.Truck = p.Plane = p.Drone = p.Lamp = p.Greenhouse = p.Mine = true;
+                p.Gun = p.Armour = p.TankSize = 3;
+            }
+            float t = Time.unscaledTime * 0.035f;
+            city.Look(30f + 95f * Mathf.Sin(t), 14f + 14f * Mathf.Sin(t * 1.7f), 112f + 22f * Mathf.Sin(t * 1.3f), 26f * Mathf.Sin(t * 0.9f + 0.6f), -6f);
+            city.Want();
+        }
+
         private void OnGUI()
         {
             if (mode != Mode.Menu) return;
             Ui.Begin();
             float w = Ui.Width, h = Ui.Height;
-            Ui.Fill(new Rect(0, 0, w, h), new Color(0.01f, 0.03f, 0.07f, 0.45f));
+            Ui.Fill(new Rect(0, 0, w, h), new Color(0.01f, 0.03f, 0.07f, city != null ? 0.16f : 0.45f));
 
             bool canClick = GUI.enabled;
             if (choosing) GUI.enabled = false; // the list lies on top
@@ -89,6 +110,7 @@ namespace Wars
         private void Show(Mode next)
         {
             mode = next;
+            if (next != Mode.Menu) { city?.Destroy(); city = null; }
             if (next == Mode.Editor) editor.Open(); else editor.Close();
             bool map = next == Mode.History || next == Mode.Legends || next == Mode.FromZero || next == Mode.Online;
             if (map) history.Open(next == Mode.Legends, next == Mode.FromZero, next == Mode.Online); else history.Close();
