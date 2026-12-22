@@ -91,15 +91,16 @@
     </div>
     <div class="buttons">
       <button class="btn" id="install">Install the app</button>
-      <a class="btn" href="https://github.com/kskabamba06-blip/flag-wars-empire/releases/tag/v3.0">3D for Windows</a>
+      <a class="btn" href="https://github.com/kskabamba06-blip/flag-wars-empire/releases/tag/v3.1">3D for Windows</a>
       <a class="btn" href="https://github.com/kskabamba06-blip/flag-wars-empire/releases/tag/v2.1">2D for Windows</a>
     </div>
     <p class="small">Free, and no account needed. Use Wi-Fi for the first start. After that you can also play without internet. Both games share your saved countries.</p>
   </header>
   <main>
-    <h2>New: the whole game in 3D</h2>
-    <p>Mountains stand up, ships and planes cross the map, and armies fight with real tanks, or with swords and horses in the old years. In From Zero you walk through your own 3D town, from a few tents around a fire to tall towers at night. Do you like the old look more? The 2D game stays here too.</p>
-    <figure><img src="war3d.jpg" width="1280" height="720" alt="A war on the 3D map: tanks and soldiers with flags fight between mountains"></figure>
+    <h2>New in 3D: lead your own battles</h2>
+    <p>At war you can open the battle and give the orders yourself: swords, bows and horses in the old years, tanks and planes today. The map has clouds and a calm sea, and you can turn the camera. In From Zero you walk through the streets of your own town, in sun, rain, snow or a sandstorm. Do you like the old look more? The 2D game stays here too.</p>
+    <figure><img src="battle3d.jpg" width="1280" height="720" alt="A battle in 3D: blue and red soldiers fight on a field, with buttons to give orders"></figure>
+    <figure><img src="war3d.jpg" loading="lazy" width="1280" height="720" alt="A war on the 3D map: tanks and soldiers with flags fight between mountains"></figure>
     <figure><img src="town3d.jpg" width="1280" height="720" loading="lazy" alt="A 3D town built from zero, with houses, a palace, cars and people"></figure>
     <h2>Choose your year</h2>
     <ul class="years">
@@ -139,7 +140,7 @@
     <h2>Controls</h2>
     <div class="cols">
       <div><h3>Phone or tablet</h3><p>Turn it sideways. Tap to choose, drag to move the map, and use two fingers to zoom.</p></div>
-      <div><h3>Computer</h3><p>Click to choose, drag to move the map, and scroll to zoom. In your 3D town, hold the right mouse button to look around.</p></div>
+      <div><h3>Computer</h3><p>Click to choose, drag to move the map, and scroll to zoom. In 3D, hold the right mouse button to turn the map or to look around in your town.</p></div>
     </div>
   </main>
   <footer class="small">Your game is saved only in this browser. Earth, mountains and city lights: NASA Earth Observatory and GEBCO. Map data: Natural Earth. Flags: Flagpedia. <a href="https://github.com/kskabamba06-blip/flag-wars-empire">Code on GitHub</a></footer>
@@ -151,7 +152,7 @@
   <div id="loading"><strong id="title">Flag Wars: Empire</strong><div id="track"><div id="bar"></div></div><p id="note" role="status">Downloading the game</p></div>
 </div>
 <script>
-  const $ = id => document.getElementById(id), GAMES = {"2": {"name": "2D", "dir": "game-2.1/", "version": "2.1", "files": {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 7913936]], "framework": [["framework.js.unityweb", 90708]], "code": [["code.wasm.unityweb", 12977033]]}}, "3": {"name": "3D", "dir": "game-3.0/", "version": "3.0", "files": {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 8671124]], "framework": [["framework.js.unityweb", 91122]], "code": [["code.wasm.unityweb", 13177314]]}}};
+  const $ = id => document.getElementById(id), GAMES = {"2": {"name": "2D", "dir": "game-2.1/", "version": "2.1", "files": {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 7913936]], "framework": [["framework.js.unityweb", 90708]], "code": [["code.wasm.unityweb", 12977033]]}}, "3": {"name": "3D", "dir": "game-3.1/", "version": "3.1", "files": {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 8695634]], "framework": [["framework.js.unityweb", 91300]], "code": [["code.wasm.unityweb", 13310276]]}}};
   const canvas = $('unity-canvas'), note = $('note');
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // the right button drags the map
   const keeper = new Promise(ok => { // the helper that keeps the game on this device; never wait long for it
