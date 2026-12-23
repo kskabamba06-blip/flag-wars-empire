@@ -1,6 +1,6 @@
 // Keeps the game on the device, so the second visit starts fast and also works without internet.
-const NOW = ["game-2.1", "game-3.1"], PAGE = 'flag-wars-page', FOLDER = /\/(game-[\d.]+)\//;
-const START = ['./', 'manifest.webmanifest', 'war.jpg', 'legends.jpg', 'movie.jpg', 'zero.jpg', 'online.jpg', 'war3d.jpg', 'town3d.jpg', 'battle3d.jpg', 'icons/icon-192.png', 'StreamingAssets/UnityServicesProjectConfiguration.json'];
+const NOW = ["game-2.1", "game-3.2"], PAGE = 'flag-wars-page', FOLDER = /\/(game-[\d.]+)\//;
+const START = ['./', 'manifest.webmanifest', 'war.jpg', 'legends.jpg', 'movie.jpg', 'zero.jpg', 'online.jpg', 'war3d.jpg', 'town3d.jpg', 'battle3d.jpg', 'visit3d.jpg', 'icons/icon-192.png', 'StreamingAssets/UnityServicesProjectConfiguration.json'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(PAGE).then(c => c.addAll(START))); });
 self.addEventListener('activate', e => e.waitUntil((async () => { // older games are not needed any more
   for (const k of await caches.keys()) if (k.startsWith('flag-wars-') && !NOW.includes(k.slice(10)) && k !== PAGE) await caches.delete(k);

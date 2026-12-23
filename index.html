@@ -86,18 +86,21 @@
     <h1>FLAG WARS<span>EMPIRE</span></h1>
     <p>Pick a year, pick a country, and try to rule the world before your allies betray you.</p>
     <div class="games">
-      <button class="game" id="play3" type="button" style="--shot:url(town3d.jpg)"><i>New</i><b>Play in 3D</b><span id="size3">Mountains, cities and armies stand up. For computers and newer phones. 46 MB</span></button>
+      <button class="game" id="play3" type="button" style="--shot:url(town3d.jpg)"><i>New</i><b>Play in 3D</b><span id="size3">Mountains, cities and armies stand up. For computers and newer phones. 56 MB</span></button>
       <button class="game" id="play2" type="button" style="--shot:url(war.jpg)"><b>Play in 2D</b><span id="size2">The classic game. Lighter for phones. 45 MB</span></button>
     </div>
     <div class="buttons">
       <button class="btn" id="install">Install the app</button>
-      <a class="btn" href="https://github.com/kskabamba06-blip/flag-wars-empire/releases/tag/v3.1">3D for Windows</a>
+      <a class="btn" href="https://github.com/kskabamba06-blip/flag-wars-empire/releases/tag/v3.1">3D for Windows (3.1)</a>
       <a class="btn" href="https://github.com/kskabamba06-blip/flag-wars-empire/releases/tag/v2.1">2D for Windows</a>
     </div>
-    <p class="small">Free, and no account needed. Use Wi-Fi for the first start. After that you can also play without internet. Both games share your saved countries.</p>
+    <p class="small">Free, and no account needed. Use Wi-Fi for the first start. After that you can also play without internet. Both games share your saved countries. The browser has the new 3D version 3.2. The 3D Windows download is still 3.1.</p>
   </header>
   <main>
-    <h2>New in 3D: lead your own battles</h2>
+    <h2>New in 3D: visit any place on Earth</h2>
+    <p>Pick up the little traveller on the 3D map, drop them anywhere on Earth, and walk around there. This is in the browser game, version 3.2, together with new models for the soldiers, tanks, houses and animals.</p>
+    <figure><img src="visit3d.jpg" width="1280" height="720" alt="The little traveller with a hat and a backpack stands in a square in Budapest, with people, a church, tall houses and the flag of Hungary"></figure>
+    <h2>Lead your own battles in 3D</h2>
     <p>At war you can open the battle and give the orders yourself: swords, bows and horses in the old years, tanks and planes today. The map has clouds and a calm sea, and you can turn the camera. In From Zero you walk through the streets of your own town, in sun, rain, snow or a sandstorm. Do you like the old look more? The 2D game stays here too.</p>
     <figure><img src="battle3d.jpg" width="1280" height="720" alt="A battle in 3D: blue and red soldiers fight on a field, with buttons to give orders"></figure>
     <figure><img src="war3d.jpg" loading="lazy" width="1280" height="720" alt="A war on the 3D map: tanks and soldiers with flags fight between mountains"></figure>
@@ -152,7 +155,7 @@
   <div id="loading"><strong id="title">Flag Wars: Empire</strong><div id="track"><div id="bar"></div></div><p id="note" role="status">Downloading the game</p></div>
 </div>
 <script>
-  const $ = id => document.getElementById(id), GAMES = {"2": {"name": "2D", "dir": "game-2.1/", "version": "2.1", "files": {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 7913936]], "framework": [["framework.js.unityweb", 90708]], "code": [["code.wasm.unityweb", 12977033]]}}, "3": {"name": "3D", "dir": "game-3.1/", "version": "3.1", "files": {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 8695634]], "framework": [["framework.js.unityweb", 91300]], "code": [["code.wasm.unityweb", 13310276]]}}};
+  const $ = id => document.getElementById(id), GAMES = {"2": {"name": "2D", "dir": "game-2.1/", "version": "2.1", "files": {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 7913936]], "framework": [["framework.js.unityweb", 90708]], "code": [["code.wasm.unityweb", 12977033]]}}, "3": {"name": "3D", "dir": "game-3.2/", "version": "3.2", "files": {"data": [["data-1.bin", 12000000], ["data-2.bin", 12000000], ["data-3.bin", 12000000], ["data-4.bin", 6436764]], "framework": [["framework.js.unityweb", 91404]], "code": [["code.wasm.unityweb", 13392121]]}}};
   const canvas = $('unity-canvas'), note = $('note');
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // the right button drags the map
   const keeper = new Promise(ok => { // the helper that keeps the game on this device; never wait long for it
@@ -169,6 +172,13 @@
     for (const name of ['loader.js', ...Object.values(game.files).flat().map(f => f[0])])
       if (!await caches.match(game.dir + name)) return false;
     return true;
+  }
+  // Right after an update the old helper can be stopped while it still saves a big file. So look once more when the game runs, and save what is missing.
+  async function keepAll(game) {
+    if (!('caches' in window) || !('serviceWorker' in navigator)) return;
+    await navigator.serviceWorker.ready;
+    for (const name of ['loader.js', ...Object.values(game.files).flat().map(f => f[0])])
+      if (!await caches.match(game.dir + name)) await (await caches.open('flag-wars-' + game.dir.replace('/', ''))).add(game.dir + name);
   }
   for (const n of [2, 3]) kept(GAMES[n]).then(yes => { if (yes) $('size' + n).textContent = 'Saved on this device. You can also play it without internet.'; }).catch(() => {});
 
@@ -266,6 +276,7 @@
         autoSyncPersistentDataPath: true, cacheControl: () => 'no-store', devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       }, p => { $('bar').style.width = 90 + 10 * p + '%'; });
       $('loading').remove();
+      setTimeout(() => keepAll(game).catch(() => {}), 5000);
     } catch (e) {
       console.error(e);
       note.textContent = done < total ? 'The download stopped. Check your internet and open the page again.' : 'The game could not start on this device. Try it on a computer.';
